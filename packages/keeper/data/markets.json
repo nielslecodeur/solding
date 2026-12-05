@@ -1,0 +1,331 @@
+{
+  "version": 1,
+  "keeper": "8GTgcv2hiKyxYHevwqTKYcfJq3G7SgxDpyDiABnk4bwe",
+  "markets": {
+    "TEST-SOL-phoenix-gt10.95-20261205T1600Z-1h": {
+      "id": "TEST-SOL-phoenix-gt10.95-20261205T1600Z-1h",
+      "series": "test",
+      "spec": {
+        "id": "TEST-SOL-phoenix-gt10.95-20261205T1600Z-1h",
+        "venue": "phoenix",
+        "asset": "SOL",
+        "strikeApr": 0.1095,
+        "windowStart": 1796486400,
+        "windowEnd": 1796490000,
+        "question": "TEST SOL Phoenix funding >10.95% APR? 1h TWAP 5/12 16:00Z"
+      },
+      "endTs": 1796486400,
+      "marketId": 13280666728880,
+      "address": "8YUxcwiyNwUt3BUoXJFjusMeJX7uL1q3UYT5AEtCKo7o",
+      "appUrl": "https://pm-amm-devnet.vercel.app/market/13280666728880",
+      "seed": {
+        "usdc": 20,
+        "priceBps": 5000,
+        "pEmp": null,
+        "basis": "test market, 50 %"
+      },
+      "createdAt": 1796481991,
+      "createTx": "29JneAEEAUCMLVHYvKrj1XmdT9QABKbA5h5WmyMTjsPuJG5wZu17UWboHaEj3YtgpZo89eAZhAxxcuVV8NDg9k16",
+      "resolution": {
+        "outcome": "YES",
+        "onchainOutcome": "YES",
+        "twapApr": 0.113179,
+        "sampleCount": 1,
+        "expectedSamples": 1,
+        "coverage": 1,
+        "samplesSha256": "25fc97a993079f7f3cd8df26c18499eaa37419c9ad102cf842a3cf184b467a13",
+        "source": "api",
+        "memo": "solding:v1:TEST-SOL-phoenix-gt10.95-20261205T1600Z-1h:YES:0.113179:25fc97a993079f7f3cd8df26c18499eaa37419c9ad102cf842a3cf184b467a13",
+        "computedAt": 1796491169
+      },
+      "resolveTx": "CmTNQbA2L8Q6GZKrq5j9vjbWRQUhHxhzbaJHcNbLGW9Q55UzVJAHkLzae96ur8EF8CpS2AtPQDXgSr83mLCJX3b",
+      "resolvedAt": 1796491176,
+      "txs": [
+        {
+          "step": "claim_lp_residuals",
+          "sig": "2J4g3VvncXbik8jqrE2P8ztSM8CLdUEmRUrhisivxtdexvnXGgDCYAykFpGt9fDwBtyXLyYE4t3eqRXTDCTD89v7",
+          "at": 1796491177
+        },
+        {
+          "step": "claim_winnings",
+          "sig": "4STHWDfu2fAtE2YERxxA3FczMCacyQaDayFCuLvmaf3g8Zi3cRLniAkuVYDrTAaUVuqC3qgK1gAEco75s7x5zCwr",
+          "at": 1796491182
+        }
+      ],
+      "redeemedAt": 1796491182
+    },
+    "TEST-SOL-phoenix-gt10.95-20261205T1500Z-1h": {
+      "id": "TEST-SOL-phoenix-gt10.95-20261205T1500Z-1h",
+      "series": "test",
+      "spec": {
+        "id": "TEST-SOL-phoenix-gt10.95-20261205T1500Z-1h",
+        "venue": "phoenix",
+        "asset": "SOL",
+        "strikeApr": 0.1095,
+        "windowStart": 1796482800,
+        "windowEnd": 1796486400,
+        "question": "TEST SOL Phoenix funding >10.95% APR? 1h TWAP 5/12 15:00Z"
+      },
+      "endTs": 1796482800,
+      "marketId": 114827749754891,
+      "address": "FPbfeybCzsMDDURn23zRCVNAij2FoGUT1DVmge9WBM5g",
+      "appUrl": "https://pm-amm-devnet.vercel.app/market/114827749754891",
+      "seed": {
+        "usdc": 20,
+        "priceBps": 5000,
+        "pEmp": null,
+        "basis": "test market, 50 %"
+      },
+      "createdAt": 1796482003,
+      "createTx": "5K3m5xCeTJzPMnBiHcz3G8poGgBFSzUSM78CrWfFdKyDMavaksCD4y3UJy18zpdCCSKe621MzHeAHGwxmCxuK5ZG",
+      "txs": [
+        {
+          "step": "claim_lp_residuals",
+          "sig": "5U4nQn89sFfQjoqWpxE1MpXeuGKJBhKQQqLhCmqbZoZKKLjAVYm42TGZPEGj4GaQ5rPj4qLfe58es6njVgUWPXun",
+          "at": 1796483224
+        },
+        {
+          "step": "redeem_pair",
+          "sig": "3AvCw4Vgo7HqgkZgExbGwAFvsxg2Bjq5YYmT7hS8R1K6nfXARFXuSVh5tPJj2AgdeFEogUyXPgroxtaYDNG7ByxZ",
+          "at": 1796483225,
+          "amount": 19.999999
+        },
+        {
+          "step": "claim_winnings",
+          "sig": "4x7SDxKM8DUqj3tNJ7biHNj9ZbKB61JVK3vqHnANrXimKFGtw65VSUN3Y2MZFkLTPbMcRekr4FdzbZaJVazqgw36",
+          "at": 1796491174
+        }
+      ],
+      "recycledAt": 1796483225,
+      "resolution": {
+        "outcome": "YES",
+        "onchainOutcome": "YES",
+        "twapApr": 0.110814,
+        "sampleCount": 1,
+        "expectedSamples": 1,
+        "coverage": 1,
+        "samplesSha256": "c700b4f83d124a08a82725ec40ecb35d127df36e89aad409027e09214e5157a8",
+        "source": "api",
+        "memo": "solding:v1:TEST-SOL-phoenix-gt10.95-20261205T1500Z-1h:YES:0.110814:c700b4f83d124a08a82725ec40ecb35d127df36e89aad409027e09214e5157a8",
+        "computedAt": 1796491169
+      },
+      "resolveTx": "euWD2WJt7NhqQVP3m5GTnY1SNNQJtWbiFHaBEx4dW3UJMfVgTwbD1LSiWHrzf6XT8pggys7V6Xh35p3TvySXE47",
+      "resolvedAt": 1796491173,
+      "redeemedAt": 1796491174
+    },
+    "SOL-phoenix-gt10.95-20261205T1800Z-6h": {
+      "id": "SOL-phoenix-gt10.95-20261205T1800Z-6h",
+      "series": "6h",
+      "spec": {
+        "id": "SOL-phoenix-gt10.95-20261205T1800Z-6h",
+        "venue": "phoenix",
+        "asset": "SOL",
+        "strikeApr": 0.1095,
+        "windowStart": 1796493600,
+        "windowEnd": 1796515200,
+        "question": "Phoenix SOL funding >10.95% APR? 6h TWAP from Dec 5 18:00 UTC"
+      },
+      "endTs": 1796493600,
+      "marketId": 145443621801922,
+      "address": "HhCi5pNeUxXcHXZqq4HEEUgmpRNtqd98YFKQjYtJUAq8",
+      "appUrl": "https://pm-amm-devnet.vercel.app/market/145443621801922",
+      "seed": {
+        "usdc": 300,
+        "priceBps": 2800,
+        "pEmp": 0.2269,
+        "basis": "30d Phoenix history: 162/714 rolling 6h windows > strike (22.7 %), shrunk 0.8 toward 50 %"
+      },
+      "createdAt": 1796482021,
+      "createTx": "4kBbvrygEwVH2z2gKbRHHybJuo4qvK4y8WZaxFi2Lfczrq7MTbef5DBwmENUfwtEVasTuH9ki6wWWhC78ddPUyoa",
+      "txs": [
+        {
+          "step": "claim_lp_residuals",
+          "sig": "HYzKytVZrMkZPjkVmkuoHMhMEShjhZJ7M5LfQqjLwPJ9wPN5FjqQ94yAP9Rx8vHwP9TuVFpuK7qiE95nSrf8KjW",
+          "at": 1796494183
+        },
+        {
+          "step": "redeem_pair",
+          "sig": "2fvKpVw6whSV227B3XpQixkvd3kPmoaNeEcmj5pqeufSonuXJFD7SJ9ryL1LicJH23ypXaEUW7Sw22gbZwHLCZrE",
+          "at": 1796494217,
+          "amount": 250.163185
+        }
+      ],
+      "recycledAt": 1796494217
+    },
+    "SOL-phoenix-gt10.95-20261206T0000Z-6h": {
+      "id": "SOL-phoenix-gt10.95-20261206T0000Z-6h",
+      "series": "6h",
+      "spec": {
+        "id": "SOL-phoenix-gt10.95-20261206T0000Z-6h",
+        "venue": "phoenix",
+        "asset": "SOL",
+        "strikeApr": 0.1095,
+        "windowStart": 1796515200,
+        "windowEnd": 1796536800,
+        "question": "Phoenix SOL funding >10.95% APR? 6h TWAP from Dec 6 00:00 UTC"
+      },
+      "endTs": 1796515200,
+      "marketId": 188712550805309,
+      "address": "8X7waRauxUoeyasDyfy6hWofWpx5vz5rGdkxpDknGp3u",
+      "appUrl": "https://pm-amm-devnet.vercel.app/market/188712550805309",
+      "seed": {
+        "usdc": 300,
+        "priceBps": 2800,
+        "pEmp": 0.2269,
+        "basis": "30d Phoenix history: 162/714 rolling 6h windows > strike (22.7 %), shrunk 0.8 toward 50 %"
+      },
+      "createdAt": 1796482022,
+      "createTx": "54z2TAmX6nY19EM4Dug1utaJgHnA8NtSKQYPyVdqsLukAz4QPKUi1VwY3Thokfb7JhPNYXyUuq3SxM59zWDmPaTG"
+    },
+    "BTC-phoenix-gt10-20261206T1700Z-24h": {
+      "id": "BTC-phoenix-gt10-20261206T1700Z-24h",
+      "series": "daily",
+      "spec": {
+        "id": "BTC-phoenix-gt10-20261206T1700Z-24h",
+        "venue": "phoenix",
+        "asset": "BTC",
+        "strikeApr": 0.1,
+        "windowStart": 1796576400,
+        "windowEnd": 1796662800,
+        "question": "Phoenix BTC funding >10% APR? 24h TWAP from Dec 6 17:00 UTC"
+      },
+      "endTs": 1796576400,
+      "marketId": 559086632332,
+      "address": "4CjFcfimt8znkzVViUBkPymTMVEBTxzS8zxuwKAv3Wht",
+      "appUrl": "https://pm-amm-devnet.vercel.app/market/559086632332",
+      "seed": {
+        "usdc": 300,
+        "priceBps": 7300,
+        "pEmp": 0.7845,
+        "basis": "30d Phoenix history: 546/696 rolling 24h windows > strike (78.4 %), shrunk 0.8 toward 50 %"
+      },
+      "createdAt": 1796482023,
+      "createTx": "4tx85cHTzgvEBUZYx5tZietX76RioHbvesFuCTBjfrbzLThz2E9YbA5K1ZFPhYYFeAeQqvHEtRFML8i8sPAJxtqw"
+    },
+    "BTC-phoenix-gt10.95-20261206T1700Z-24h": {
+      "id": "BTC-phoenix-gt10.95-20261206T1700Z-24h",
+      "series": "daily",
+      "spec": {
+        "id": "BTC-phoenix-gt10.95-20261206T1700Z-24h",
+        "venue": "phoenix",
+        "asset": "BTC",
+        "strikeApr": 0.1095,
+        "windowStart": 1796576400,
+        "windowEnd": 1796662800,
+        "question": "Phoenix BTC funding >10.95% APR? 24h TWAP from Dec 6 17:00 UTC"
+      },
+      "endTs": 1796576400,
+      "marketId": 27205306701723,
+      "address": "CNUV9R8T1P2tEGRz317oNB4kbNKMZ7ccGbKcNtaLgoVu",
+      "appUrl": "https://pm-amm-devnet.vercel.app/market/27205306701723",
+      "seed": {
+        "usdc": 300,
+        "priceBps": 3700,
+        "pEmp": 0.3319,
+        "basis": "30d Phoenix history: 231/696 rolling 24h windows > strike (33.2 %), shrunk 0.8 toward 50 %"
+      },
+      "createdAt": 1796484385,
+      "createTx": "4YrtAEkREkyvmZZhCDJ3XKejPzYdKcBaEeNp3sZxqVw1CN2mujKtsTbJ1jVqWixmNUUzam3aoe1JtkEBJTNXz6Zn"
+    },
+    "ETH-phoenix-gt10-20261206T1700Z-24h": {
+      "id": "ETH-phoenix-gt10-20261206T1700Z-24h",
+      "series": "daily",
+      "spec": {
+        "id": "ETH-phoenix-gt10-20261206T1700Z-24h",
+        "venue": "phoenix",
+        "asset": "ETH",
+        "strikeApr": 0.1,
+        "windowStart": 1796576400,
+        "windowEnd": 1796662800,
+        "question": "Phoenix ETH funding >10% APR? 24h TWAP from Dec 6 17:00 UTC"
+      },
+      "endTs": 1796576400,
+      "marketId": 25979209685771,
+      "address": "4N9f5dX4nxaXezf7ZZsFjEAHT5M6H8BGJeLjyoZYBQfN",
+      "appUrl": "https://pm-amm-devnet.vercel.app/market/25979209685771",
+      "seed": {
+        "usdc": 300,
+        "priceBps": 7000,
+        "pEmp": 0.7514,
+        "basis": "30d Phoenix history: 523/696 rolling 24h windows > strike (75.1 %), shrunk 0.8 toward 50 %"
+      },
+      "createdAt": 1796484386,
+      "createTx": "5bj86BeRi6dedorDjeHq3QaXMSQLekLzVgayeTwFfSDyiqhPpLKq8PSzRamk9n9za9SPqobsuZmK8b3faBeFYiib"
+    },
+    "ETH-phoenix-gt10.95-20261206T1700Z-24h": {
+      "id": "ETH-phoenix-gt10.95-20261206T1700Z-24h",
+      "series": "daily",
+      "spec": {
+        "id": "ETH-phoenix-gt10.95-20261206T1700Z-24h",
+        "venue": "phoenix",
+        "asset": "ETH",
+        "strikeApr": 0.1095,
+        "windowStart": 1796576400,
+        "windowEnd": 1796662800,
+        "question": "Phoenix ETH funding >10.95% APR? 24h TWAP from Dec 6 17:00 UTC"
+      },
+      "endTs": 1796576400,
+      "marketId": 40964830851769,
+      "address": "54ThRdEUUco22A4hientPKW9AteL3UdwchjixjRPtpkZ",
+      "appUrl": "https://pm-amm-devnet.vercel.app/market/40964830851769",
+      "seed": {
+        "usdc": 300,
+        "priceBps": 2400,
+        "pEmp": 0.1767,
+        "basis": "30d Phoenix history: 123/696 rolling 24h windows > strike (17.7 %), shrunk 0.8 toward 50 %"
+      },
+      "createdAt": 1796484387,
+      "createTx": "34Ga9Pv3wpLGLuJX77p9wUrKhcPnKdeW94wkydiVC2tfTLqkho7n7ZSoE9k7ThvcuwVn992KRvCMFJDVh4MpgENf"
+    },
+    "SOL-phoenix-gt10-20261206T1700Z-24h": {
+      "id": "SOL-phoenix-gt10-20261206T1700Z-24h",
+      "series": "daily",
+      "spec": {
+        "id": "SOL-phoenix-gt10-20261206T1700Z-24h",
+        "venue": "phoenix",
+        "asset": "SOL",
+        "strikeApr": 0.1,
+        "windowStart": 1796576400,
+        "windowEnd": 1796662800,
+        "question": "Phoenix SOL funding >10% APR? 24h TWAP from Dec 6 17:00 UTC"
+      },
+      "endTs": 1796576400,
+      "marketId": 123856689607967,
+      "address": "49FsysV1NeKVqZeW1enbyb9hU7b65fZHkEgyKazTxy3e",
+      "appUrl": "https://pm-amm-devnet.vercel.app/market/123856689607967",
+      "seed": {
+        "usdc": 300,
+        "priceBps": 3900,
+        "pEmp": 0.3592,
+        "basis": "30d Phoenix history: 250/696 rolling 24h windows > strike (35.9 %), shrunk 0.8 toward 50 %"
+      },
+      "createdAt": 1796494219,
+      "createTx": "3mm9baqLdcPDwhnbUiJZXezoXkmrHYLNZPpTUv61PoCiRRcfhKbhTCvv5wrWGGarR3UQN5T3MMCv1AdcJD2Xhnib"
+    },
+    "SOL-phoenix-gt10.95-20261206T1700Z-24h": {
+      "id": "SOL-phoenix-gt10.95-20261206T1700Z-24h",
+      "series": "daily",
+      "spec": {
+        "id": "SOL-phoenix-gt10.95-20261206T1700Z-24h",
+        "venue": "phoenix",
+        "asset": "SOL",
+        "strikeApr": 0.1095,
+        "windowStart": 1796576400,
+        "windowEnd": 1796662800,
+        "question": "Phoenix SOL funding >10.95% APR? 24h TWAP from Dec 6 17:00 UTC"
+      },
+      "endTs": 1796576400,
+      "marketId": 254517012234603,
+      "address": "CAxdZFjxGkwHYCZKHgHehaEBdQox4j4JhtRsNWgdiJSY",
+      "appUrl": "https://pm-amm-devnet.vercel.app/market/254517012234603",
+      "seed": {
+        "usdc": 300,
+        "priceBps": 1800,
+        "pEmp": 0.0963,
+        "basis": "30d Phoenix history: 67/696 rolling 24h windows > strike (9.6 %), shrunk 0.8 toward 50 %"
+      },
+      "createdAt": 1796494255,
+      "createTx": "6FJUskNqhBwn9bwp91xTvtSeRudVbaEnVPautGkMp48F9UL9JNQdtYRJNxNNJjBwpjhZhErp1rzojKChLmgm2Ff"
+    }
+  }
+}

@@ -1,0 +1,53 @@
+{
+  "note": "pm-AMM devnet faucet claims made from this machine (limits: 1 / wallet / hour, 5 / IP / day). The first three are from packages/pmamm e2e (2026-12-05).",
+  "claims": [
+    {
+      "at": 1796480643,
+      "wallet": "8GTgcv2hiKyxYHevwqTKYcfJq3G7SgxDpyDiABnk4bwe",
+      "by": "pmamm-e2e",
+      "ok": true,
+      "signature": "JqtTjCbhc1gTcu9YmZtQi2EHMvib81KnEE79kFxkNXPw2J6frGN4Kig9qmgfiu7BUcMxbVbuWshUbgE74yaFsXu",
+      "amount": 1000
+    },
+    {
+      "at": 1796480645,
+      "wallet": "GBGLXrHuWNbCC5bqDnW6MjZALKjL6CpiZg9yH7RPFK6k",
+      "by": "pmamm-e2e",
+      "ok": true,
+      "signature": "53N2zmLvHWXfipAVL2HqnipNvU12Vk6Y1F6V5jZBCxe9DnQ3mjCfHhPvuV3ZMnmGez5iKN8mMzDnoJLgYJeqgRWR",
+      "amount": 1000
+    },
+    {
+      "at": 1796480647,
+      "wallet": "Bf4NyQedgo1TcjoESR812HaPxsq9CaisutY17xh3Ah1n",
+      "by": "pmamm-e2e",
+      "ok": true,
+      "signature": "2BVLxp1bwgR5bkoJoukvVYv7d61oXrZE2kH5CJFCymUE1uw9ijxKTCt1AHNXokNVdaNxsmxJ2tUWUQkxxaQYWe29",
+      "amount": 1000
+    },
+    {
+      "at": 1796484384,
+      "wallet": "8GTgcv2hiKyxYHevwqTKYcfJq3G7SgxDpyDiABnk4bwe",
+      "by": "keeper",
+      "ok": true,
+      "signature": "354UQ4btq4GK4SU3uP8j3Yi6Eys4nwa13dEYXfpd1oHzBbvBrBPcKhm8Ax1dKeTaBJshH6NHqWRd4x7YTp9BN1iN",
+      "amount": 1000
+    },
+    {
+      "at": 1796491183,
+      "wallet": "8GTgcv2hiKyxYHevwqTKYcfJq3G7SgxDpyDiABnk4bwe",
+      "by": "keeper",
+      "ok": false,
+      "error": "429 The faucet hit its daily cap â€” try again in 48 min",
+      "retryAfterAt": 1796494018
+    },
+    {
+      "at": 1796494253,
+      "wallet": "8GTgcv2hiKyxYHevwqTKYcfJq3G7SgxDpyDiABnk4bwe",
+      "by": "keeper",
+      "ok": true,
+      "signature": "mgrEEMyXJT5K3Xi44FtPGgjX4zfgfAGTNUEHqDCETwZ6pAyrRASLva5VgupkajYXwDY5fzYjCR1kqCDYAwFQWXj",
+      "amount": 1000
+    }
+  ]
+}

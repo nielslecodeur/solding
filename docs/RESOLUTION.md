@@ -9,8 +9,13 @@ ever disagree, **this text governs**, and the market is re-checked by hand.
 > "Will the funding rate of **ASSET** on **VENUE**, time-weighted over **[windowStart, windowEnd)**, be
 > **strictly greater than STRIKE % APR**?"
 
-- **VENUE**: `phoenix`, `pacifica` or `hyperliquid`. **ASSET**: `SOL`, `BTC` or `ETH` (the venue's USD-margined perp).
-- `windowStart` and `windowEnd` are whole UTC hours. `windowEnd` is the pm-AMM market's `endTs`.
+- **VENUE**: every listed Solding market uses **`phoenix`** (Phoenix Perps, a Solana venue, with about a year
+  of public settled history). `pacifica` and `hyperliquid` are supported by the code and shown in the app as
+  comparison only; no market is listed on them. **ASSET**: `SOL`, `BTC` or `ETH` (the venue's USD-margined perp).
+- `windowStart` and `windowEnd` are whole UTC hours.
+- **Trading closes when the window opens**: the pm-AMM market's `endTs` is **`windowStart`**, so nobody trades
+  on a partly known average. The market is resolved after `windowEnd` (see §5, Timing). The program allows this
+  because resolution has no deadline.
 - Example id: `SOL-phoenix-gt10-20261206T1700Z-24h` means SOL on Phoenix, strike 10 % APR, window
   2026-12-06 17:00Z → 2026-12-07 17:00Z.
 
@@ -53,7 +58,7 @@ twapApr    = round6( twapHourly × 24 × 365 )
 - **Outcome: YES if `twapApr > strikeApr`, otherwise NO.** A TWAP exactly equal to the strike resolves NO.
 - Negative funding is allowed and counts as is. A strike of 0 % asks "did longs pay shorts on average?".
 
-## 5. Missing data → INVALID
+## 5. Missing data → INVALID → resolves NO
 
 - `coverage = Σ intervalSec of counted settlements / (windowEnd − windowStart)`.
 - If **coverage < 80 %**, or no settlement counts, the outcome is **INVALID**. For a 24 h window at least 20 of
@@ -67,24 +72,38 @@ twapApr    = round6( twapHourly × 24 × 365 )
   the venue's history endpoint**, so a missed collector run never causes INVALID. If coverage is below 80 %,
   it retries every hour for up to 6 hours, then resolves with whatever is available (which may be INVALID).
   If the venue's history API is down for the whole 6 h, the resolver uses Solding's own archive
-  (`packages/funding/data/samples/<venue>-<asset>.jsonl`, the same normalized samples collected hourly) and
-  says so in the proof.
-- What INVALID does on-chain (refund or 50/50) depends on what the pm-AMM program supports and is stated on
-  each market's page.
+  (`packages/keeper/data/samples/<venue>-<asset>.jsonl`, the same normalized samples, archived by the keeper at
+  every hourly run) and says so in the proof (`"source": "archive"`).
+- **INVALID resolves NO on-chain.** The pm-AMM binary market has no void, refund or 50/50 outcome: it must
+  resolve YES or NO. Since YES means "the TWAP was shown to be above the strike", a window that cannot be shown
+  (coverage < 80 % after the retries above) resolves **NO**. The published artifact still says
+  `"outcome": "INVALID"` next to `"onchainOutcome": "NO"`, so the case is visible.
 
 ## 6. Verifying a resolution
 
-For each resolved market, Solding publishes two files:
+For each resolved market, the keeper publishes two files in `packages/keeper/data/resolutions/`:
 
 - `<marketId>.samples.json`: the **exact bytes** that were hashed. This is a JSON array of the counted
   samples, sorted by `ts`, with object keys sorted alphabetically, no whitespace and no trailing newline.
   Numbers use JavaScript's shortest round-trip form.
 - `<marketId>.json`: the spec, the resolution (`twapApr`, `sampleCount`, `outcome`, `samplesSha256`) and the coverage.
 
-On-chain, the resolve transaction carries a memo with `samplesSha256`.
+On-chain, the **same transaction** that calls `resolve_market` carries an SPL Memo instruction:
+
+```
+solding:v1:<specId>:<YES|NO>:<twapApr 6dp>:<samplesSha256>
+e.g. solding:v1:SOL-phoenix-gt10.95-20261206T1700Z-24h:NO:0.109500:3f1c…(64 hex)
+```
+
+`<YES|NO>` is the on-chain outcome (INVALID shows as NO), `<twapApr 6dp>` is the TWAP APR as a fraction with 6
+decimals (`0.109500` = 10.95 %), and `samplesSha256` is the sha256 of the samples file. The memo is the
+commitment: once the transaction is final, the published files can be checked against it.
 
 To verify a resolution:
 
+0. Read the memo of the resolve transaction (`resolveTx` in `<marketId>.json`, on
+   `https://solscan.io/tx/<resolveTx>?cluster=devnet`, or `getSignaturesForAddress(<market address>)`, which
+   returns the memo).
 1. `sha256sum <marketId>.samples.json` must equal the memo's `samplesSha256`. Equivalently, run
    `node src/cli.ts hash <file>` in `packages/funding`.
 2. Recompute: the mean of the `rateHourly` fields × 8760, rounded to 6 decimals, must equal `twapApr`, and the

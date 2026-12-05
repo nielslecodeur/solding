@@ -10,3 +10,4 @@ id.json
 data/*.sqlite
 .DS_Store
 packages/funding/data/latest.json
+packages/keeper/data/state.json

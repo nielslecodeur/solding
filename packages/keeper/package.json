@@ -1,0 +1,21 @@
+{
+  "name": "@solding/keeper",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Solding keeper: creates, resolves and redeems Phoenix funding-rate markets on Spark's pm-AMM (Solana devnet).",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "tick": "tsx src/cli.ts tick",
+    "plan": "tsx src/cli.ts plan",
+    "status": "tsx src/cli.ts status",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.9.0"
+  }
+}

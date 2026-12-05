@@ -30,7 +30,7 @@ export interface FundingMarketSpec {
   asset: Asset;
   strikeApr: number; // fraction, 0.10 = 10 %
   windowStart: number; // unix seconds
-  windowEnd: number; // unix seconds (= pm-AMM endTs)
+  windowEnd: number; // unix seconds (pm-AMM endTs = windowStart: trading closes when the window opens)
   question: string; // human-readable, English
 }
 
