@@ -1,0 +1,24 @@
+{
+  "name": "@solding/funding",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Funding-rate adapters (Hyperliquid, Pacifica, Phoenix) and TWAP resolution math for Solding markets.",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "collect": "node src/cli.ts collect",
+    "latest": "node src/cli.ts latest",
+    "resolve": "node src/cli.ts resolve",
+    "test": "node --test \"test/*.test.ts\"",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "^5.9.0"
+  }
+}

@@ -43,7 +43,8 @@ Hyperliquid ──┘       └─ resolver : TWAP → resolve + memo  ─┘   
 ## Planning (heure de Paris)
 
 ### Samedi 5 — lever les risques (gate G1 ce soir)
-- [ ] Écrire à @mathis_btc (Telegram) : la traction devnet compte-t-elle pour le bounty ? marchés multi-issues ?
+- [x] ~~Écrire à @mathis_btc~~ (payant, abandonné). Hypothèse : devnet suffit pour le main track ; pour Spark, on
+      vise la note « intégration / ça marche aujourd'hui » plutôt que la traction mainnet.
 - [ ] Vérifier dans Colosseum Copilot qu'aucune soumission « funding rate markets » n'existe déjà.
 - [ ] Quickstart pm-AMM devnet avec `@pm-amm/sdk` : faucet mUSDC → créer un marché → acheter YES/NO → résoudre.
 - [ ] Adapters funding : Hyperliquid (référence), Pacifica, Phoenix → format commun `{venue, market, ts, rateHourly, apr}`.
@@ -53,7 +54,9 @@ Hyperliquid ──┘       └─ resolver : TWAP → resolve + memo  ─┘   
 
 ### Dimanche 6 — keeper + premiers vrais marchés
 - [ ] Collector qui tourne (cron horaire), stockage JSON/SQLite des relevés.
-- [ ] Factory : échelle de seuils (ex. 0 %, 5 %, 10 %, 20 % APR) × fenêtres (6 h, 24 h) pour SOL, BTC, ETH.
+- [ ] Factory : échelle de seuils × fenêtres (6 h, 24 h) pour SOL, BTC, ETH. Les données (30 j) montrent un funding
+      collé au plancher 10,95 % APR (0,00125 %/h) sauf gros premium : seuils retenus **5 %, 10 %, 10,95 %**
+      (« le funding va-t-il quitter le plancher ? »). 20 % abandonné (NO dans 100 % des fenêtres du mois).
 - [ ] **Créer les premiers marchés dimanche matin** pour qu'ils soient résolus avant la démo.
 - [ ] Resolver : après `endTs`, calcule le TWAP, résout, publie le memo avec le hash des relevés.
 - [ ] Hébergement du keeper : Vercel Cron (clé devnet en variable d'env) ou process local.
