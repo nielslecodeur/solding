@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import type { Asset, Venue } from "@/lib/types";
 import { ASSETS, STRIKES, VENUES, VENUE_LABEL, WINDOWS } from "@/lib/constants";
-import { cents, duration, pct, usd } from "@/lib/format";
+import { cents, duration, pct, strikePct, usd } from "@/lib/format";
 import { modelYesProb } from "@/lib/pricing";
 
 export interface HedgeMarket {
@@ -27,7 +27,7 @@ interface Props {
 const ZERO_STRIKE_SIZING = 0.05; // a 0% strike insures against negative funding; size it on 5% APR of notional
 
 export function HedgeCalculator({ markets, rates, now }: Props) {
-  const [venue, setVenue] = useState<Venue>("phoenix");
+  const [venue, setVenue] = useState<Venue>("phoenix"); // markets exist on Phoenix only
   const [asset, setAsset] = useState<Asset>("SOL");
   const [notional, setNotional] = useState("100000");
   const [hours, setHours] = useState(24);
@@ -101,7 +101,7 @@ export function HedgeCalculator({ markets, rates, now }: Props) {
         </div>
         <div>
           <div className="text-xs font-medium text-zinc-500">Protect funding below</div>
-          <Seg options={STRIKES.map((k) => [pct(k, 0), k])} value={strike} onChange={setStrike} />
+          <Seg options={STRIKES.map((k) => [strikePct(k), k])} value={strike} onChange={setStrike} />
         </div>
         <div className="num rounded-lg bg-zinc-50 p-3 text-xs text-zinc-600 dark:bg-zinc-800/60 dark:text-zinc-400">
           {asset} funding on {VENUE_LABEL[venue]} now: <b className="text-zinc-900 dark:text-zinc-100">{pct(currentApr, 2)} APR</b>
@@ -115,7 +115,7 @@ export function HedgeCalculator({ markets, rates, now }: Props) {
           <div className="text-xs font-medium uppercase tracking-wide text-zinc-500">Your hedge</div>
           <div className="mt-2 text-xl font-semibold sm:text-2xl">
             Buy <span className="num text-rose-600 dark:text-rose-400">{shares.toFixed(2)} NO</span> on “{asset} {VENUE_LABEL[venue]} {hours}h TWAP &gt;{" "}
-            {pct(strike, 0)}”
+            {strikePct(strike)}”
           </div>
           <div className="num mt-3 grid grid-cols-2 gap-4 sm:grid-cols-4">
             <Mini label="NO price" value={cents(noPrice)} sub={market ? "live pm-AMM quote" : "indicative"} />

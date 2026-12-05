@@ -34,7 +34,7 @@ export function RatesTable({ rates }: { rates: LatestRate[] }) {
                   if (!r) return <td key={v} className="px-4 py-3 text-right text-zinc-400">—</td>;
                   return (
                     <td key={v} className="px-4 py-2 text-right">
-                      <Link href={`/?asset=${a}&venue=${v}#markets`} className="group block">
+                      <Link href={`/?asset=${a}#markets`} className="group block">
                         <div className={`text-base font-semibold group-hover:underline ${r.apr < 0 ? "text-rose-600 dark:text-rose-400" : ""}`}>
                           {pct(r.apr)}
                         </div>
@@ -49,7 +49,7 @@ export function RatesTable({ rates }: { rates: LatestRate[] }) {
         </table>
       </div>
       <p className="border-t border-zinc-200 px-4 py-2 text-xs text-zinc-500 dark:border-zinc-800">
-        Positive = longs pay shorts. Hourly rate × 8,760. Click a rate to see its markets.
+        Predicted rate for the current hour, × 8,760. Positive = longs pay shorts. Markets settle on Phoenix; Pacifica and Hyperliquid are shown for comparison. Updated every minute.
       </p>
     </div>
   );

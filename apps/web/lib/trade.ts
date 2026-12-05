@@ -1,50 +1,270 @@
-// Client-side trade entry point. Currently SIMULATED: no transaction is sent.
+// Client-side trading on Spark's pm-AMM (Solana DEVNET, mUSDC play money).
+// Buy YES/NO, sell back before trading closes, redeem after resolution. Signed by the connected wallet
+// (Solflare / any Wallet Standard wallet, via signTransaction) or by the burner keypair. Instructions come from
+// @pm-amm/sdk builders; quotes from Spark's exact helper (fee + reserve rescaling included).
 //
-// INTEGRATION POINT (packages/pmamm): replace the body of trade() with the real pm-AMM buy:
-//   1. build the buy-YES / buy-NO instruction for market.pmAmmAddress with amountUsdc of mUSDC,
-//   2. sign with the connected wallet adapter (signTransaction) or the burner Keypair,
-//   3. send + confirm on devnet, return the signature and the fill read back from the pool.
+// RPC budget per trade: 1 getMultipleAccounts (market + the 5 token accounts involved), 1 getLatestBlockhash,
+// 1 sendTransaction, then getSignatureStatuses polling. No websockets.
+import {
+  ComputeBudgetProgram,
+  LAMPORTS_PER_SOL,
+  PublicKey,
+  SendTransactionError,
+  Transaction,
+  type Connection,
+  type Keypair,
+  type TransactionInstruction,
+} from "@solana/web3.js";
+import {
+  TOKEN_PROGRAM_ID,
+  createAssociatedTokenAccountIdempotentInstruction,
+  getAssociatedTokenAddressSync,
+} from "@solana/spl-token";
+import { PROTOCOL_DAO, type MarketAccount, type SwapDirection } from "@pm-amm/sdk";
+import { capitalPhi } from "@pm-amm/sdk/math";
+import { KEEPER_AUTHORITY } from "./constants";
+import { MUSDC_PK, decodeMarket, fromRaw, pmClient, toRaw } from "./pmamm";
+import { marketState, minOutput, quoteSwap, type SwapQuote } from "./pm-amm-helpers";
 
 export type Side = "YES" | "NO";
 
-export interface TradeRequest {
-  marketId: string;
-  side: Side;
-  amountUsdc: number;
-  /** Current pm-AMM YES price (0..1) as displayed. */
-  yesPrice: number;
-  /** Pool depth used for the price-impact estimate. */
-  liquidityUsdc: number;
-  /** base58 address of the trader (wallet or burner). */
-  trader: string;
+/** Anything that can sign a legacy Transaction: wallet adapter or burner keypair. */
+export interface TxSigner {
+  publicKey: PublicKey;
+  signTransaction(tx: Transaction): Promise<Transaction>;
+}
+
+export function keypairSigner(kp: Keypair): TxSigner {
+  return {
+    publicKey: kp.publicKey,
+    async signTransaction(tx) {
+      tx.partialSign(kp);
+      return tx;
+    },
+  };
 }
 
 export interface TradeResult {
-  side: Side;
-  amountUsdc: number;
-  shares: number;
+  action: "buy" | "sell" | "redeem";
+  side: Side | null;
+  /** mUSDC in (buy) or tokens in (sell). */
+  amountIn: number;
+  /** Expected output from the exact quote (tokens for a buy, mUSDC for a sell). */
+  expectedOut: number;
   avgPrice: number;
-  newYesPrice: number;
+  feeUsdc: number;
   signature: string;
   simulated: boolean;
 }
 
-/** Price-impact estimate for a buy, shared by the quote UI and the simulator. */
-export function quote(side: Side, amountUsdc: number, yesPrice: number, liquidityUsdc: number) {
+// ---------- reads ----------
+
+export async function fetchMarket(conn: Connection, market: string): Promise<MarketAccount> {
+  const info = await conn.getAccountInfo(new PublicKey(market));
+  if (!info) throw new Error("market account not found on devnet");
+  return decodeMarket(pmClient(conn), info.data);
+}
+
+export interface Portfolio {
+  sol: number;
+  usdc: number;
+  /** token balances by mint (YES / NO mints of any market). */
+  tokens: Record<string, number>;
+}
+
+/** SOL + every SPL balance of `owner` in 2 RPC calls. */
+export async function fetchPortfolio(conn: Connection, owner: PublicKey): Promise<Portfolio> {
+  const [lamports, accs] = await Promise.all([
+    conn.getBalance(owner),
+    conn.getParsedTokenAccountsByOwner(owner, { programId: TOKEN_PROGRAM_ID }),
+  ]);
+  const tokens: Record<string, number> = {};
+  for (const a of accs.value) {
+    const info = (a.account.data as { parsed?: { info?: { mint: string; tokenAmount: { uiAmount: number | null } } } }).parsed?.info;
+    if (info) tokens[info.mint] = (tokens[info.mint] ?? 0) + Number(info.tokenAmount.uiAmount ?? 0);
+  }
+  return { sol: lamports / LAMPORTS_PER_SOL, usdc: tokens[MUSDC_PK.toBase58()] ?? 0, tokens };
+}
+
+export function marketMints(conn: Connection, market: string): { yes: string; no: string } {
+  const c = pmClient(conn);
+  const pk = new PublicKey(market);
+  return { yes: c.yesMint(pk).toBase58(), no: c.noMint(pk).toBase58() };
+}
+
+export function positionIn(p: Portfolio | null, conn: Connection, market: string): { YES: number; NO: number } {
+  if (!p) return { YES: 0, NO: 0 };
+  const m = marketMints(conn, market);
+  return { YES: p.tokens[m.yes] ?? 0, NO: p.tokens[m.no] ?? 0 };
+}
+
+// ---------- quotes ----------
+
+export const buyDirection = (s: Side): SwapDirection => (s === "YES" ? "usdcToYes" : "usdcToNo");
+export const sellDirection = (s: Side): SwapDirection => (s === "YES" ? "yesToUsdc" : "noToUsdc");
+
+export interface UiQuote {
+  out: number; // human units
+  fee: number; // mUSDC
+  avgPrice: number; // mUSDC per token
+  newYesPrice: number;
+}
+
+/** Exact pm-AMM quote in human units. Buy: amountIn mUSDC -> tokens. Sell: amountIn tokens -> mUSDC. */
+export function exactQuote(m: MarketAccount, action: "buy" | "sell", side: Side, amountIn: number): UiQuote | null {
+  if (!(amountIn > 0)) return null;
+  const dir = action === "buy" ? buyDirection(side) : sellDirection(side);
+  const raw = toRaw(amountIn);
+  let q: SwapQuote;
+  try {
+    q = quoteSwap(m, dir, raw);
+  } catch {
+    return null;
+  }
+  if (q.out <= 0) return null;
+  const out = fromRaw(q.out);
+  // Post-trade price from the curve state the program would leave (u = (y - x) / L, price = Phi(u)).
+  const { x, y, lEff: L } = marketState(m);
+  let u: number;
+  if (action === "buy") {
+    const dIn = raw - q.fee; // fee is taken off the input
+    u = side === "YES" ? (y + dIn - (x - (q.out - dIn))) / L : (y - (q.out - dIn) - (x + dIn)) / L;
+  } else {
+    u = side === "YES" ? (y - x - raw) / L : (y - x + raw) / L;
+  }
+  const avg = action === "buy" ? amountIn / out : out / amountIn;
+  return { out, fee: fromRaw(q.fee), avgPrice: avg, newYesPrice: capitalPhi(u) };
+}
+
+// ---------- sends ----------
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** Extract a readable program error from a failed preflight / send. */
+export function readableError(e: unknown): string {
+  const logs: string[] =
+    (e instanceof SendTransactionError ? e.logs : undefined) ?? ((e as { logs?: string[] })?.logs as string[] | undefined) ?? [];
+  const anchor = logs.find((l) => /Error Message:/.test(l));
+  if (anchor) return anchor.replace(/^.*Error Message:\s*/, "");
+  const msg = e instanceof Error ? e.message : String(e);
+  if (/insufficient lamports|insufficient funds for rent|Attempt to debit an account but found no record of a prior credit/i.test(msg))
+    return "Not enough devnet SOL to pay fees/rent. Use 'Get devnet SOL'.";
+  if (/insufficient funds/i.test(msg)) return "Insufficient mUSDC balance.";
+  if (/User rejected/i.test(msg)) return "Signature request rejected.";
+  return msg.length > 220 ? msg.slice(0, 220) + "…" : msg;
+}
+
+/** Sign, send, and poll for confirmation (no websocket). Returns the signature. */
+export async function sendAndConfirm(conn: Connection, signer: TxSigner, ixs: TransactionInstruction[]): Promise<string> {
+  const { blockhash, lastValidBlockHeight } = await conn.getLatestBlockhash("confirmed");
+  const tx = new Transaction({ feePayer: signer.publicKey, blockhash, lastValidBlockHeight }).add(...ixs);
+  const signed = await signer.signTransaction(tx);
+  const sig = await conn.sendRawTransaction(signed.serialize(), { preflightCommitment: "confirmed", maxRetries: 5 });
+  const t0 = Date.now();
+  for (let i = 0; ; i++) {
+    await sleep(i === 0 ? 800 : 1500);
+    const st = (await conn.getSignatureStatuses([sig])).value[0];
+    if (st?.err) throw new Error(`transaction failed: ${JSON.stringify(st.err)} (${sig})`);
+    if (st && (st.confirmationStatus === "confirmed" || st.confirmationStatus === "finalized")) return sig;
+    if (i % 8 === 7 && (await conn.getBlockHeight("confirmed")) > lastValidBlockHeight)
+      throw new Error(`transaction expired before confirmation (${sig})`);
+    if (Date.now() - t0 > 90_000) throw new Error(`confirmation timeout, check the explorer (${sig})`);
+  }
+}
+
+interface Ctx {
+  market: PublicKey;
+  m: MarketAccount;
+  owner: PublicKey;
+  /** Idempotent ATA creations for the accounts that do not exist yet. */
+  pre: TransactionInstruction[];
+}
+
+/** ONE getMultipleAccounts: market + owner's mUSDC/YES/NO accounts + fee receivers (protocol DAO, creator). */
+async function context(conn: Connection, marketAddr: string, owner: PublicKey, withFeeAccounts: boolean): Promise<Ctx> {
+  const client = pmClient(conn);
+  const market = new PublicKey(marketAddr);
+  const want = [MUSDC_PK, client.yesMint(market), client.noMint(market)].map((mint) => ({ mint, owner, ata: getAssociatedTokenAddressSync(mint, owner) }));
+  const feeOwners = (creator: PublicKey) => [PROTOCOL_DAO, creator].filter((o) => !o.equals(owner));
+  // Creator = keeper for every Solding market; re-checked against the decoded account below.
+  if (withFeeAccounts)
+    for (const o of feeOwners(new PublicKey(KEEPER_AUTHORITY))) want.push({ mint: MUSDC_PK, owner: o, ata: getAssociatedTokenAddressSync(MUSDC_PK, o, true) });
+  const infos = await conn.getMultipleAccountsInfo([market, ...want.map((o) => o.ata)]);
+  if (!infos[0]) throw new Error("market account not found on devnet");
+  const m = decodeMarket(client, infos[0].data);
+  const need = want.filter((_, i) => !infos[i + 1]);
+  if (withFeeAccounts && !m.authority.equals(new PublicKey(KEEPER_AUTHORITY)) && !m.authority.equals(owner)) {
+    const ata = getAssociatedTokenAddressSync(MUSDC_PK, m.authority, true);
+    if (!(await conn.getAccountInfo(ata))) need.push({ mint: MUSDC_PK, owner: m.authority, ata });
+  }
+  const pre = need.map((n) => createAssociatedTokenAccountIdempotentInstruction(owner, n.ata, n.owner, n.mint));
+  return { market, m, owner, pre };
+}
+
+async function swap(
+  conn: Connection,
+  signer: TxSigner,
+  marketAddr: string,
+  dir: SwapDirection,
+  amountHuman: number,
+  slippageBps: number,
+): Promise<{ sig: string; q: SwapQuote }> {
+  const ctx = await context(conn, marketAddr, signer.publicKey, true);
+  const amountRaw = toRaw(amountHuman);
+  const q = quoteSwap(ctx.m, dir, amountRaw); // throws if resolved/expired
+  const ix = await pmClient(conn).ix.swap({
+    signer: signer.publicKey,
+    market: ctx.market,
+    direction: dir,
+    amountIn: amountRaw,
+    minOutput: minOutput(q, slippageBps),
+    creatorAuthority: ctx.m.authority,
+    collateralMint: ctx.m.collateralMint,
+  });
+  // Same budget as the SDK (CU.HEAVY): the curve math uses ~640k CU on a first trade.
+  const cu = ComputeBudgetProgram.setComputeUnitLimit({ units: 1_400_000 });
+  const sig = await sendAndConfirm(conn, signer, [cu, ...ctx.pre, ix]);
+  return { sig, q };
+}
+
+export async function buy(conn: Connection, signer: TxSigner, market: string, side: Side, amountUsdc: number, slippageBps = 100): Promise<TradeResult> {
+  if (!(amountUsdc > 0)) throw new Error("Amount must be positive");
+  const { sig, q } = await swap(conn, signer, market, buyDirection(side), amountUsdc, slippageBps);
+  const out = fromRaw(q.out);
+  return { action: "buy", side, amountIn: amountUsdc, expectedOut: out, avgPrice: amountUsdc / out, feeUsdc: fromRaw(q.fee), signature: sig, simulated: false };
+}
+
+export async function sell(conn: Connection, signer: TxSigner, market: string, side: Side, tokens: number, slippageBps = 100): Promise<TradeResult> {
+  if (!(tokens > 0)) throw new Error("Amount must be positive");
+  const { sig, q } = await swap(conn, signer, market, sellDirection(side), tokens, slippageBps);
+  const out = fromRaw(q.out);
+  return { action: "sell", side, amountIn: tokens, expectedOut: out, avgPrice: out / tokens, feeUsdc: fromRaw(q.fee), signature: sig, simulated: false };
+}
+
+/** After resolution: claim_winnings pays 1 mUSDC per winning token and burns both sides. */
+export async function redeem(conn: Connection, signer: TxSigner, market: string): Promise<TradeResult> {
+  const ctx = await context(conn, market, signer.publicKey, false);
+  if (!ctx.m.resolved) throw new Error("market is not resolved yet");
+  const ix = await pmClient(conn).ix.claimWinnings({ signer: signer.publicKey, market: ctx.market, collateralMint: ctx.m.collateralMint });
+  const cu = ComputeBudgetProgram.setComputeUnitLimit({ units: 1_400_000 });
+  const sig = await sendAndConfirm(conn, signer, [cu, ...ctx.pre, ix]);
+  return { action: "redeem", side: null, amountIn: 0, expectedOut: 0, avgPrice: 0, feeUsdc: 0, signature: sig, simulated: false };
+}
+
+// ---------- mock mode (NEXT_PUBLIC_DATA_SOURCE=mock): no transaction is sent ----------
+
+/** Price-impact estimate for a buy, used only when the market is mocked. */
+export function mockQuote(side: Side, amountUsdc: number, yesPrice: number, liquidityUsdc: number) {
   const p0 = side === "YES" ? yesPrice : 1 - yesPrice;
-  // pm-AMM-like: impact grows with size/liquidity and is largest near 50/50.
   const impact = Math.min(0.97 - p0, (amountUsdc / Math.max(liquidityUsdc, 1)) * 2 * p0 * (1 - p0) * 2);
   const p1 = Math.min(0.99, p0 + Math.max(impact, 0));
   const avgPrice = (p0 + p1) / 2;
   const shares = amountUsdc > 0 ? amountUsdc / avgPrice : 0;
-  return { avgPrice, shares, newYesPrice: side === "YES" ? p1 : 1 - p1, maxPayout: shares };
+  return { avgPrice, shares, newYesPrice: side === "YES" ? p1 : 1 - p1 };
 }
 
-export async function trade(req: TradeRequest): Promise<TradeResult> {
-  if (!(req.amountUsdc > 0)) throw new Error("Amount must be positive");
-  const q = quote(req.side, req.amountUsdc, req.yesPrice, req.liquidityUsdc);
-  await new Promise((r) => setTimeout(r, 700)); // feels like a confirmation
-  const alphabet = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
-  const signature = Array.from({ length: 88 }, () => alphabet[Math.floor(Math.random() * 58)]).join("");
-  return { side: req.side, amountUsdc: req.amountUsdc, ...q, signature, simulated: true };
+export async function mockBuy(side: Side, amountUsdc: number, yesPrice: number, liquidityUsdc: number): Promise<TradeResult> {
+  const q = mockQuote(side, amountUsdc, yesPrice, liquidityUsdc);
+  await sleep(700);
+  return { action: "buy", side, amountIn: amountUsdc, expectedOut: q.shares, avgPrice: q.avgPrice, feeUsdc: 0, signature: "simulated", simulated: true };
 }

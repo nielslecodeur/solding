@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { pct, utc } from "@/lib/format";
+import { pct, strikePct, utc } from "@/lib/format";
 
 export interface ChartPoint {
   ts: number;
@@ -21,7 +21,7 @@ interface Props {
 }
 
 const H = 280;
-const M = { top: 22, right: 64, bottom: 28, left: 44 };
+const M = { top: 22, right: 84, bottom: 28, left: 44 };
 
 export function FundingChart({ points, strikeApr, windowStart, windowEnd, now, twapApr, twapLabel }: Props) {
   const ref = useRef<HTMLDivElement>(null);
@@ -91,12 +91,12 @@ export function FundingChart({ points, strikeApr, windowStart, windowEnd, now, t
         onPointerMove={onMove}
         onPointerLeave={() => setHover(null)}
         role="img"
-        aria-label={`Hourly funding APR with strike ${pct(strikeApr)} and resolution window`}
+        aria-label={`Hourly funding APR with strike ${pct(strikeApr)} and averaging window`}
       >
-        {/* resolution window */}
+        {/* averaging window */}
         <rect x={wx0} y={M.top} width={Math.max(wx1 - wx0, 0)} height={ih} className="fill-brand-500/10 dark:fill-brand-400/10" />
         <text x={wx0 + 6} y={M.top - 8} className="fill-brand-700 text-[11px] font-medium dark:fill-brand-400">
-          resolution window
+          averaging window
         </text>
 
         {/* grid + y axis */}
@@ -136,7 +136,7 @@ export function FundingChart({ points, strikeApr, windowStart, windowEnd, now, t
         {/* strike */}
         <line x1={M.left} x2={M.left + iw} y1={strikeY} y2={strikeY} className="stroke-zinc-700 dark:stroke-zinc-300" strokeWidth={1.5} strokeDasharray="6 4" />
         <text x={M.left + iw + 6} y={strikeY + 4} className="num fill-zinc-700 text-[11px] font-semibold dark:fill-zinc-300">
-          strike {pct(strikeApr, 0)}
+          strike {strikePct(strikeApr)}
         </text>
 
         {/* funding line */}

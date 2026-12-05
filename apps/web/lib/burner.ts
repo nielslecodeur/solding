@@ -1,23 +1,24 @@
-// "Try with a burner wallet": a throwaway devnet keypair kept in localStorage, so a judge can trade in one click.
-// The keypair is real (web3.js Keypair), the balances are MOCK until the Spark kit is wired.
-import { Keypair } from "@solana/web3.js";
+// "Try with a burner wallet": a throwaway DEVNET keypair kept in this browser's localStorage, so a judge can trade
+// in one click without installing a wallet. Funding:
+//   - mUSDC: Spark's pm-AMM faucet, called FROM THE BROWSER (it allows CORS), so each visitor uses their own
+//     IP quota (1,000 mUSDC per wallet per hour, ~5 claims per IP per day).
+//   - SOL:   Spark's faucet SOL drip is empty, so our /api/sponsor route sends 0.01 SOL once per wallet.
+import { Keypair, type PublicKey } from "@solana/web3.js";
+import { SPARK_FAUCET_URL } from "./constants";
 
 export interface Burner {
   publicKey: string;
-  secretKey: number[]; // devnet throwaway only — never use for real funds
-  musdc: number;
-  sol: number;
-  /** true while funding is simulated. */
-  mock: boolean;
+  secretKey: number[]; // devnet throwaway only, never use for real funds
 }
 
-const KEY = "solding.burner.v1";
+const KEY = "solding.burner.v2";
 
 export function loadBurner(): Burner | null {
   if (typeof window === "undefined") return null;
   try {
     const raw = localStorage.getItem(KEY);
-    return raw ? (JSON.parse(raw) as Burner) : null;
+    const b = raw ? (JSON.parse(raw) as Burner) : null;
+    return b && Array.isArray(b.secretKey) && b.secretKey.length === 64 ? b : null;
   } catch {
     return null;
   }
@@ -32,19 +33,47 @@ export function burnerKeypair(b: Burner): Keypair {
   return Keypair.fromSecretKey(Uint8Array.from(b.secretKey));
 }
 
-export async function createBurner(): Promise<Burner> {
+export function newBurner(): Burner {
   const kp = Keypair.generate();
-  // TODO(pm-amm burner kit): replace the mock balances below with the Spark pm-AMM builder kit burner flow,
-  // which funds a fresh devnet wallet with 1,000 mUSDC + 0.02 SOL. Expected shape:
-  //   const { musdc, sol } = await fundBurner(kp.publicKey);   // from packages/pmamm
-  //   return { publicKey, secretKey, musdc, sol, mock: false };
-  const b: Burner = {
-    publicKey: kp.publicKey.toBase58(),
-    secretKey: Array.from(kp.secretKey),
-    musdc: 1000,
-    sol: 0.02,
-    mock: true,
-  };
+  const b: Burner = { publicKey: kp.publicKey.toBase58(), secretKey: Array.from(kp.secretKey) };
   saveBurner(b);
   return b;
+}
+
+export type FundResult = { ok: true; signature: string; amount: number } | { ok: false; error: string };
+
+/** 1,000 mUSDC from Spark's faucet (creates the token account; works for a 0-SOL wallet). */
+export async function claimMusdc(wallet: PublicKey | string): Promise<FundResult> {
+  try {
+    const res = await fetch(SPARK_FAUCET_URL, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ wallet: wallet.toString(), role: "player" }),
+    });
+    const body = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+    if (!res.ok) {
+      const ra = Number(res.headers.get("retry-after"));
+      const wait = ra > 0 ? ` Retry in ${Math.ceil(ra / 60)} min.` : "";
+      return { ok: false, error: `mUSDC faucet: ${String(body.error ?? res.statusText)}.${wait}` };
+    }
+    return { ok: true, signature: String(body.signature), amount: Number(body.amount) };
+  } catch (e) {
+    return { ok: false, error: `mUSDC faucet unreachable: ${e instanceof Error ? e.message : e}` };
+  }
+}
+
+/** 0.01 devnet SOL from Solding's sponsor wallet (once per wallet, rate-limited per IP). */
+export async function claimSol(wallet: PublicKey | string): Promise<FundResult> {
+  try {
+    const res = await fetch("/api/sponsor", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ wallet: wallet.toString() }),
+    });
+    const body = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+    if (!res.ok) return { ok: false, error: `SOL sponsor: ${String(body.error ?? res.statusText)}` };
+    return { ok: true, signature: String(body.signature), amount: Number(body.sol) };
+  } catch (e) {
+    return { ok: false, error: `SOL sponsor unreachable: ${e instanceof Error ? e.message : e}` };
+  }
 }

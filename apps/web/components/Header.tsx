@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { useWallet } from "@solana/wallet-adapter-react";
 import { useTrader } from "./Providers";
 import { ThemeToggle } from "./ThemeToggle";
+import { explorerAddress } from "@/lib/constants";
 
 // Wallet modal button renders wallet-dependent markup: client only, avoids hydration mismatch.
 const WalletMultiButton = dynamic(() => import("@solana/wallet-adapter-react-ui").then((m) => m.WalletMultiButton), {
@@ -60,15 +61,22 @@ export function Header() {
 }
 
 function BurnerControl() {
-  const { burner, busy, startBurner, endBurner } = useTrader();
+  const { burner, busy, startBurner, endBurner, portfolio } = useTrader();
   const { connected } = useWallet();
   if (connected) return null;
   if (burner)
     return (
-      <div className="hidden items-center gap-2 rounded-lg border border-zinc-200 px-2.5 py-1.5 text-xs sm:flex dark:border-zinc-700">
+      <div
+        className="hidden items-center gap-2 rounded-lg border border-zinc-200 px-2.5 py-1.5 text-xs sm:flex dark:border-zinc-700"
+        title="Burner wallet (devnet, key stored in this browser)"
+      >
         <span className="h-2 w-2 rounded-full bg-emerald-500" />
-        <span className="font-mono">{burner.publicKey.slice(0, 4)}…{burner.publicKey.slice(-4)}</span>
-        <span className="num text-zinc-500">{burner.musdc.toFixed(0)} mUSDC</span>
+        <a href={explorerAddress(burner.publicKey)} target="_blank" rel="noreferrer" className="font-mono hover:underline" data-testid="burner-address">
+          {burner.publicKey.slice(0, 4)}…{burner.publicKey.slice(-4)}
+        </a>
+        <span className="num text-zinc-500" data-testid="burner-balance">
+          {portfolio ? `${portfolio.usdc.toFixed(0)} mUSDC · ${portfolio.sol.toFixed(3)} SOL` : "…"}
+        </span>
         <button onClick={endBurner} className="text-zinc-400 hover:text-rose-500" title="Forget burner wallet">
           ✕
         </button>

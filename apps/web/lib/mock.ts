@@ -6,6 +6,7 @@ import type { Asset, FundingMarketSpec, FundingSample, Venue } from "./types";
 import { ASSETS, VENUES, VENUE_LABEL } from "./constants";
 import { modelYesProb } from "./pricing";
 import { canonicalSamplesJson } from "./canonical";
+import { matchesFilter } from "./filter";
 
 const HOUR = 3600;
 const nowSec = () => Math.floor(Date.now() / 1000);
@@ -147,17 +148,25 @@ function resolve(s: FundingMarketSpec): { view: ResolutionView; samples: Funding
   const samples = settledSeries(s.venue, s.asset, s.windowStart, s.windowEnd);
   const expected = (s.windowEnd - s.windowStart) / HOUR;
   const twapApr = samples.reduce((a, x) => a + x.apr, 0) / Math.max(samples.length, 1);
-  const outcome = samples.length < 0.75 * expected ? "INVALID" : twapApr > s.strikeApr ? "YES" : "NO";
+  const coverage = samples.length / expected;
+  const insufficientData = coverage < 0.8; // same rule as docs/RESOLUTION.md: resolves NO
+  const samplesSha256 = createHash("sha256").update(canonicalSamplesJson(samples)).digest("hex");
   return {
     samples,
     view: {
       marketId: s.id,
       twapApr,
       sampleCount: samples.length,
-      outcome,
-      samplesSha256: createHash("sha256").update(canonicalSamplesJson(samples)).digest("hex"),
+      outcome: !insufficientData && twapApr > s.strikeApr ? "YES" : "NO",
+      samplesSha256,
       resolvedAt: s.windowEnd + 900 + Math.floor(hash01("lag", s.id) * 1200),
       txSignature: fakeSignature(s.id),
+      memo: null,
+      memoSha256: samplesSha256,
+      hashMatchesMemo: null,
+      coverage,
+      insufficientData,
+      recomputed: false,
       mock: true,
     },
   };
@@ -173,10 +182,13 @@ function buildMarket(s: FundingMarketSpec, now: number): MarketView {
       spec: s,
       windowHours: hours,
       status: "resolved",
-      yesPrice: view.outcome === "YES" ? 1 : view.outcome === "NO" ? 0 : 0.5,
+      tradingEndsAt: s.windowStart,
+      yesPrice: view.outcome === "YES" ? 1 : 0,
       volumeUsdc: Math.round(800 + hash01("vol", s.id) * 9000),
+      trades: 0,
       liquidityUsdc,
       pmAmmAddress: null,
+      pmAmmMarketId: null,
       resolution: view,
     };
   }
@@ -196,11 +208,14 @@ function buildMarket(s: FundingMarketSpec, now: number): MarketView {
   return {
     spec: s,
     windowHours: hours,
-    status: "open",
+    status: now < s.windowStart ? "open" : "closed",
+    tradingEndsAt: s.windowStart,
     yesPrice: Math.min(0.985, Math.max(0.015, model + drift)),
     volumeUsdc: Math.round((200 + hash01("vol", s.id) * 4000) * (0.3 + elapsed)),
+    trades: 0,
     liquidityUsdc,
     pmAmmAddress: null,
+    pmAmmMarketId: null,
     resolution: null,
   };
 }
@@ -230,15 +245,9 @@ export const mockData: DataSource = {
     const now = nowSec();
     return allSpecs(now)
       .map((s) => buildMarket(s, now))
-      .filter(
-        (m) =>
-          (!filter.status || m.status === filter.status) &&
-          (!filter.asset || m.spec.asset === filter.asset) &&
-          (!filter.venue || m.spec.venue === filter.venue) &&
-          (!filter.windowHours || m.windowHours === filter.windowHours),
-      )
+      .filter((m) => matchesFilter(m, filter))
       .sort((a, b) =>
-        a.status === "open" ? a.spec.windowEnd - b.spec.windowEnd || b.volumeUsdc - a.volumeUsdc : b.spec.windowEnd - a.spec.windowEnd,
+        a.status !== "resolved" ? a.spec.windowEnd - b.spec.windowEnd || b.volumeUsdc - a.volumeUsdc : b.spec.windowEnd - a.spec.windowEnd,
       );
   },
   async getMarket(id) {

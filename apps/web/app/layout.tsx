@@ -8,7 +8,7 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: { default: "Solding — Trade the funding rate. Hedge your carry.", template: "%s · Solding" },
   description:
-    "Binary prediction markets on Solana perp funding rates (Phoenix, Pacifica, Hyperliquid), traded on Spark's pm-AMM and resolved automatically from published funding data. Devnet, play money.",
+    "Binary prediction markets on Phoenix perp funding rates (Solana), traded on Spark's pm-AMM and resolved automatically from Phoenix's published hourly funding. Solana devnet, play money (mUSDC).",
 };
 
 export const viewport: Viewport = {

@@ -1,12 +1,9 @@
+// SERVER-ONLY. Canonical JSON of resolution samples = the exact bytes whose sha256 is written in the resolution
+// memo: samples sorted by ts, object keys sorted, no whitespace, no trailing newline (docs/RESOLUTION.md §6).
+// Same function as packages/funding canonicalJson (checked byte for byte by test/canonical.test.ts).
 import type { FundingSample } from "./types";
+import { canonicalJson } from "./funding/core";
 
-/**
- * Canonical JSON of resolution samples: array sorted by ts, fixed key order, no whitespace.
- * sha256(canonicalSamplesJson(samples)) is the hash written in the resolution memo.
- * INTEGRATION: must match the keeper's canonicalization (docs/RESOLUTION.md) byte for byte.
- */
 export function canonicalSamplesJson(samples: FundingSample[]): string {
-  const keys: (keyof FundingSample)[] = ["venue", "asset", "market", "ts", "rateRaw", "intervalSec", "rateHourly", "apr", "kind"];
-  const rows = [...samples].sort((a, b) => a.ts - b.ts).map((s) => Object.fromEntries(keys.map((k) => [k, s[k]])));
-  return JSON.stringify(rows);
+  return canonicalJson([...samples].sort((a, b) => a.ts - b.ts));
 }

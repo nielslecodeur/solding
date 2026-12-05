@@ -38,5 +38,7 @@ export function utc(ts: number, withZone = true): string {
 export const shortHash = (h: string, n = 6) => (h.length > 2 * n + 1 ? `${h.slice(0, n)}…${h.slice(-n)}` : h);
 
 /** Compact title: "SOL funding on Phoenix > 10% APR". */
-export const marketTitle = (s: FundingMarketSpec) =>
-  `${s.asset} funding on ${VENUE_LABEL[s.venue]} > ${Math.round(s.strikeApr * 100)}% APR`;
+export const marketTitle = (s: FundingMarketSpec) => `${s.asset} funding on ${VENUE_LABEL[s.venue]} > ${strikePct(s.strikeApr)} APR`;
+
+/** Strike as a percent with up to 2 decimals: 0.1 -> "10%", 0.1095 -> "10.95%". */
+export const strikePct = (k: number) => `${+(k * 100).toFixed(2)}%`;

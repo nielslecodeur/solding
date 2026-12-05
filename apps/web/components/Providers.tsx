@@ -3,100 +3,157 @@
 import { ConnectionProvider, WalletProvider, useWallet } from "@solana/wallet-adapter-react";
 import { WalletModalProvider } from "@solana/wallet-adapter-react-ui";
 import { SolflareWalletAdapter } from "@solana/wallet-adapter-solflare";
-import { clusterApiUrl } from "@solana/web3.js";
+import { PublicKey, type Connection, type Transaction } from "@solana/web3.js";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { createBurner, loadBurner, saveBurner, type Burner } from "@/lib/burner";
-import type { Side, TradeResult } from "@/lib/trade";
+import { burnerKeypair, claimMusdc, claimSol, loadBurner, newBurner, saveBurner, type Burner } from "@/lib/burner";
+import { browserRpcUrl, makeConnection } from "@/lib/rpc";
+import { fetchPortfolio, keypairSigner, type Portfolio, type TxSigner } from "@/lib/trade";
 import "@solana/wallet-adapter-react-ui/styles.css";
-
-const RPC = process.env.NEXT_PUBLIC_RPC_URL || clusterApiUrl("devnet");
 
 export function Providers({ children }: { children: ReactNode }) {
   // Solflare explicitly; every Wallet Standard wallet (Phantom, Backpack, Solflare extension…) is auto-detected.
   const wallets = useMemo(() => [new SolflareWalletAdapter()], []);
+  // RPC: NEXT_PUBLIC_RPC_URL, else our /api/rpc proxy (computed on the client; SSR gets a placeholder).
+  const [endpoint] = useState(browserRpcUrl);
   return (
-    <ConnectionProvider endpoint={RPC}>
+    <ConnectionProvider endpoint={endpoint} config={{ commitment: "confirmed", disableRetryOnRateLimit: true }}>
       <WalletProvider wallets={wallets} autoConnect>
         <WalletModalProvider>
-          <TraderProvider>{children}</TraderProvider>
+          <TraderProvider endpoint={endpoint}>{children}</TraderProvider>
         </WalletModalProvider>
       </WalletProvider>
     </ConnectionProvider>
   );
 }
 
-// ---------- trader identity (wallet or burner) + local positions ----------
+// ---------- trader identity (wallet or burner) + on-chain balances ----------
 
-export interface Position {
-  YES: number;
-  NO: number;
-  costUsdc: number;
+export interface FundingLog {
+  kind: "mUSDC" | "SOL";
+  ok: boolean;
+  text: string;
+  signature?: string;
 }
 
 interface TraderCtx {
+  connection: Connection;
   address: string | null;
   kind: "wallet" | "burner" | null;
   burner: Burner | null;
+  signer: TxSigner | null;
+  /** SOL / mUSDC / token balances of the active address, from chain. */
+  portfolio: Portfolio | null;
   busy: boolean;
+  fundingLog: FundingLog[];
   startBurner: () => Promise<void>;
   endBurner: () => void;
-  positions: Record<string, Position>;
-  recordTrade: (marketId: string, r: TradeResult) => void;
+  /** Faucet mUSDC + sponsor SOL for the active address (burner or wallet). */
+  topUp: (what?: { sol?: boolean; musdc?: boolean }) => Promise<void>;
+  refresh: () => Promise<void>;
 }
 
 const Ctx = createContext<TraderCtx | null>(null);
-const POS_KEY = "solding.positions.v1";
 
-function TraderProvider({ children }: { children: ReactNode }) {
-  const { publicKey } = useWallet();
+function TraderProvider({ children, endpoint }: { children: ReactNode; endpoint: string }) {
+  const { publicKey, signTransaction } = useWallet();
+  const connection = useMemo(() => makeConnection(endpoint), [endpoint]);
   const [burner, setBurner] = useState<Burner | null>(null);
-  const [positions, setPositions] = useState<Record<string, Position>>({});
+  const [portfolio, setPortfolio] = useState<Portfolio | null>(null);
   const [busy, setBusy] = useState(false);
+  const [fundingLog, setFundingLog] = useState<FundingLog[]>([]);
+
+  useEffect(() => setBurner(loadBurner()), []);
+
+  const walletAddr = publicKey?.toBase58() ?? null;
+  const kind = walletAddr ? "wallet" : burner ? "burner" : null;
+  const address = walletAddr ?? burner?.publicKey ?? null;
+
+  const signer = useMemo<TxSigner | null>(() => {
+    if (publicKey && signTransaction) return { publicKey, signTransaction: (tx: Transaction) => signTransaction(tx) };
+    if (burner) return keypairSigner(burnerKeypair(burner));
+    return null;
+  }, [publicKey, signTransaction, burner]);
+
+  const refresh = useCallback(async () => {
+    if (!address) return setPortfolio(null);
+    try {
+      setPortfolio(await fetchPortfolio(connection, new PublicKey(address)));
+    } catch {
+      /* keep the last value on RPC hiccups */
+    }
+  }, [address, connection]);
 
   useEffect(() => {
-    setBurner(loadBurner());
-    try {
-      setPositions(JSON.parse(localStorage.getItem(POS_KEY) || "{}"));
-    } catch {}
-  }, []);
+    setPortfolio(null);
+    refresh();
+    if (!address) return;
+    const t = setInterval(() => document.visibilityState === "visible" && refresh(), 30_000);
+    return () => clearInterval(t);
+  }, [address, refresh]);
+
+  const fund = useCallback(
+    async (addr: string, what: { sol?: boolean; musdc?: boolean } = { sol: true, musdc: true }) => {
+      const jobs: Promise<FundingLog>[] = [];
+      if (what.musdc !== false)
+        jobs.push(
+          claimMusdc(addr).then((r) =>
+            r.ok
+              ? { kind: "mUSDC", ok: true, text: `+${r.amount.toLocaleString("en-US")} mUSDC from Spark's faucet`, signature: r.signature }
+              : { kind: "mUSDC", ok: false, text: r.error },
+          ),
+        );
+      if (what.sol !== false)
+        jobs.push(
+          claimSol(addr).then((r) =>
+            r.ok ? { kind: "SOL", ok: true, text: `+${r.amount} devnet SOL from Solding's sponsor`, signature: r.signature } : { kind: "SOL", ok: false, text: r.error },
+          ),
+        );
+      const logs = await Promise.all(jobs);
+      setFundingLog(logs);
+    },
+    [],
+  );
 
   const startBurner = useCallback(async () => {
     setBusy(true);
     try {
-      setBurner(await createBurner());
+      const b = newBurner();
+      setBurner(b);
+      await fund(b.publicKey);
     } finally {
       setBusy(false);
     }
-  }, []);
+  }, [fund]);
 
-  const endBurner = useCallback(() => {
-    saveBurner(null);
-    setBurner(null);
-  }, []);
-
-  const walletAddr = publicKey?.toBase58() ?? null;
-  const kind = walletAddr ? "wallet" : burner ? "burner" : null;
-
-  const recordTrade = useCallback(
-    (marketId: string, r: TradeResult) => {
-      setPositions((prev) => {
-        const p = prev[marketId] ?? { YES: 0, NO: 0, costUsdc: 0 };
-        const next = { ...prev, [marketId]: { ...p, [r.side]: p[r.side as Side] + r.shares, costUsdc: p.costUsdc + r.amountUsdc } };
-        localStorage.setItem(POS_KEY, JSON.stringify(next));
-        return next;
-      });
-      if (kind === "burner" && burner) {
-        const b = { ...burner, musdc: Math.max(0, burner.musdc - r.amountUsdc) };
-        saveBurner(b);
-        setBurner(b);
+  const topUp = useCallback(
+    async (what?: { sol?: boolean; musdc?: boolean }) => {
+      if (!address) return;
+      setBusy(true);
+      try {
+        await fund(address, what);
+        await refresh();
+      } finally {
+        setBusy(false);
       }
     },
-    [kind, burner],
+    [address, fund, refresh],
   );
 
+  // After funding a new burner, refresh once the faucet tx has landed.
+  useEffect(() => {
+    if (fundingLog.length) refresh();
+  }, [fundingLog, refresh]);
+
+  const endBurner = useCallback(() => {
+    if (!confirm("Forget this burner wallet? Its devnet funds and positions stay on-chain but you lose the key.")) return;
+    saveBurner(null);
+    setBurner(null);
+    setFundingLog([]);
+  }, []);
+
   const value = useMemo<TraderCtx>(
-    () => ({ address: walletAddr ?? burner?.publicKey ?? null, kind, burner, busy, startBurner, endBurner, positions, recordTrade }),
-    [walletAddr, burner, kind, busy, startBurner, endBurner, positions, recordTrade],
+    () => ({ connection, address, kind, burner, signer, portfolio, busy, fundingLog, startBurner, endBurner, topUp, refresh }),
+    [connection, address, kind, burner, signer, portfolio, busy, fundingLog, startBurner, endBurner, topUp, refresh],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
