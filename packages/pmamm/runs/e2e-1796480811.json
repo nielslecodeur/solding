@@ -1,0 +1,197 @@
+{
+  "spec": {
+    "id": "E2E-SOL-hyperliquid-gt10-20261205T1426Z-1796480811",
+    "venue": "hyperliquid",
+    "asset": "SOL",
+    "strikeApr": 0.1,
+    "windowStart": 1796480811,
+    "windowEnd": 1796481171,
+    "question": "[E2E test] Will SOL funding (Hyperliquid) TWAP be > 10% APR?"
+  },
+  "market": "5Z57zWpgx1hi8PgZbXiJqz81WgRjP3wbKCQa7eayUFKm",
+  "marketId": 63936565632914,
+  "outcome": "YES",
+  "wallets": {
+    "keeper": "8GTgcv2hiKyxYHevwqTKYcfJq3G7SgxDpyDiABnk4bwe",
+    "trader1": "GBGLXrHuWNbCC5bqDnW6MjZALKjL6CpiZg9yH7RPFK6k",
+    "trader2": "Bf4NyQedgo1TcjoESR812HaPxsq9CaisutY17xh3Ah1n"
+  },
+  "start": {
+    "keeper": {
+      "sol": 4.96999,
+      "usdc": 1000
+    },
+    "t1": {
+      "sol": 0.015,
+      "usdc": 1000
+    },
+    "t2": {
+      "sol": 0.015,
+      "usdc": 1000
+    }
+  },
+  "end": {
+    "keeper": {
+      "sol": 4.942175475,
+      "usdc": 995.104375,
+      "yes": 0,
+      "no": 0
+    },
+    "t1": {
+      "sol": 0.014985,
+      "usdc": 1014.569605,
+      "yes": 0,
+      "no": 0
+    },
+    "t2": {
+      "sol": 0.01499,
+      "usdc": 990,
+      "yes": 0,
+      "no": 0
+    }
+  },
+  "log": [
+    {
+      "step": "SOL top-up keeper -> trader1",
+      "signature": "5eND7kRC85yUgpC64HXWjMCUAHW3fWkd2J3DL234mdHiTtA8JasBBuEu9PjmNmiq78Q8MhRcEm7fLjAToZnQg2he",
+      "detail": {
+        "sol": 0.015
+      }
+    },
+    {
+      "step": "SOL top-up keeper -> trader2",
+      "signature": "3Yu9hiG3ZRY34N3s9nQJfYtit7HNBWxACvLiAzUqZPb9ewCfTxYdY3WxvToiJw1YsbLjHz8vfh55Bj9JnSffTnHg",
+      "detail": {
+        "sol": 0.015
+      }
+    },
+    {
+      "step": "createMarket (initialize_market + deposit_liquidity)",
+      "signature": "a3ogxiUjrDtF5UXj4MRFr1MpJXDtttYnMhJRuoTT653C75vPReCBqJZBE8naG3QsFWEZjFLUMhcFtr1f7vVxZCP",
+      "detail": {
+        "market": "5Z57zWpgx1hi8PgZbXiJqz81WgRjP3wbKCQa7eayUFKm",
+        "marketId": 63936565632914,
+        "spec": "E2E-SOL-hyperliquid-gt10-20261205T1426Z-1796480811"
+      }
+    },
+    {
+      "step": "createMarket re-run is idempotent",
+      "detail": {
+        "created": false,
+        "same": true
+      }
+    },
+    {
+      "step": "quote trader1 20 mUSDC -> YES",
+      "detail": {
+        "out": 37019774,
+        "fee": 400000,
+        "avgPrice": 1.8509887
+      }
+    },
+    {
+      "step": "trader1 buy YES 20 mUSDC",
+      "signature": "3jJ6XuuvmAhub9fBvGkNmCh74ux3Si3bWPdYAKMZRK5UJHuN7vceu8bHf5uA2TtE7hffnqSzEeTaFNijM79ScZJe",
+      "detail": {
+        "out": 37.019774,
+        "fee": 0.4
+      }
+    },
+    {
+      "step": "price after YES buy",
+      "detail": {
+        "yes": "55.88%"
+      }
+    },
+    {
+      "step": "trader2 buy NO 10 mUSDC",
+      "signature": "3RU7DXYRf6hMpEqVUUYAL7yd6wFf2ShD3v9GHvjzZMMUrxmfzeSoGaY2B75JpDHDwGrxT1YeT12DMUnJmiB1jnp",
+      "detail": {
+        "out": 21.3802,
+        "fee": 0.2
+      }
+    },
+    {
+      "step": "price after NO buy",
+      "detail": {
+        "yes": "52.44%"
+      }
+    },
+    {
+      "step": "trader1 sell 5 YES",
+      "signature": "NXKkV6whUk9tp2ukcUi6Yu6vuPPGNCLbqpZqRDEMSpahXgZztU277Pnh3f3qKkdSZtvepME2t9bZQg64csGPQc1",
+      "detail": {
+        "usdcOut": 2.549886,
+        "fee": 0.052038
+      }
+    },
+    {
+      "step": "positions",
+      "detail": {
+        "t1": {
+          "yes": 32.019775,
+          "no": 0
+        },
+        "t2": {
+          "yes": 0,
+          "no": 21.380204
+        }
+      }
+    },
+    {
+      "step": "listMarkets(keeper)",
+      "detail": {
+        "count": 1,
+        "includesNew": true
+      }
+    },
+    {
+      "step": "expected failure: keeper resolve before endTs",
+      "detail": {
+        "code": 6003,
+        "name": "MarketNotExpired",
+        "msg": "Market has not expired yet"
+      }
+    },
+    {
+      "step": "expected failure: trade after endTs (client quote guard)",
+      "detail": "market is resolved or expired: no swaps"
+    },
+    {
+      "step": "expected failure: non-authority (trader1) resolve",
+      "detail": {
+        "code": 6008,
+        "name": "Unauthorized",
+        "msg": "Unauthorized"
+      }
+    },
+    {
+      "step": "keeper resolve YES",
+      "signature": "4xbLQfUtp9piZ7HvCdXoK1bkgLp8n8BJ5wH5xUMwKMVmVUxJhaUZUJMtRNdQRc4ANPPm6wHLihayeCPm2qHnqxeW"
+    },
+    {
+      "step": "market after resolve",
+      "detail": {
+        "resolved": true,
+        "winner": "YES",
+        "yesPrice": 1
+      }
+    },
+    {
+      "step": "trader1 redeem #1",
+      "signature": "2caD4bagJgL4tPBTpGte6oyQdbZx5a3gWQHmRMd9i3LQ6ys7N6oLZwTQrm1D1k5SEuXrAhBAyENVgSzLaBeZS3jm"
+    },
+    {
+      "step": "trader2 redeem #1",
+      "signature": "4gV26yDucT9btAuNRDc8dzZKZbHLmTi6fBSgq7wwbrn4yLGJs2Kd4U5bQggQX32pWQnNnhRx5rr7p4Fr9XY764tC"
+    },
+    {
+      "step": "keeper redeem #1",
+      "signature": "3kAVkkCj83LAHFwCjeSxkerr5ghsHcPNaJyWEPhPTcUeREFKwAGXfHRiv2aEv6fNskaD7GWgRVoeGF18BXCJxBaQ"
+    },
+    {
+      "step": "keeper redeem #2",
+      "signature": "4j6z4nrkjD1qvXmXTHUsPYDpPveYUSemM88M4Gm1qb1NUcL2A1CzhePZgYCkBkkkpxfothaCoCq9amVs95AiNt74"
+    }
+  ]
+}
