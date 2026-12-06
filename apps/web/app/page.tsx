@@ -3,6 +3,9 @@ import { data, DATA_IS_MOCK, type MarketFilter } from "@/lib/data";
 import { ASSETS, WINDOWS } from "@/lib/constants";
 import type { Asset } from "@/lib/types";
 import { RatesTable } from "@/components/RatesTable";
+import { FundingNow } from "@/components/FundingGauge";
+import { IntroCard } from "@/components/learn/IntroCard";
+import { PracticeStart } from "@/components/onboarding/PracticeStart";
 import { MarketList } from "@/components/MarketList";
 import { MockNote } from "@/components/ui";
 
@@ -32,38 +35,68 @@ export default async function Home({ searchParams }: { searchParams: SP }) {
 
   return (
     <div className="space-y-10">
-      <section className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:items-center">
+      <IntroCard />
+
+      <section className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-center">
         <div>
           <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
-            Trade the funding rate.
+            Bet on whether Solana traders
             <br />
-            <span className="text-brand-600 dark:text-brand-400">Hedge your carry.</span>
+            <span className="text-brand-600 dark:text-brand-400">pay more than normal.</span>
           </h1>
           <p className="mt-4 max-w-md text-zinc-600 dark:text-zinc-400">
-            Yes/no markets on where Phoenix perp funding (Solana) will average over the next 6 or 24 hours. Priced by
-            Spark&apos;s pm-AMM on Solana devnet, resolved automatically from Phoenix&apos;s published hourly funding, with a
-            public proof for every payout.
+            Every hour, traders betting on a price rise pay a small fee to those betting on a fall. That fee is <b>funding</b>. On
+            Phoenix it sits at a <b>normal level</b> of 10.95 %/yr when markets are calm, and runs hot when everyone piles in. Pick a
+            market, bet YES or NO on the next 6 or 24 hours, and get paid automatically when it ends.
           </p>
-          <div className="mt-6 flex flex-wrap gap-3">
-            <a href="#markets" className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700">
-              Browse markets
-            </a>
-            <Link
-              href="/hedge"
+          <div className="mt-6 max-w-xs">
+            <PracticeStart />
+          </div>
+          <div className="mt-4 flex flex-wrap gap-3">
+            <a
+              href="#markets"
               className="rounded-lg border border-zinc-300 px-4 py-2 text-sm font-semibold hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
             >
+              See the markets
+            </a>
+            <Link
+              href="/learn"
+              className="rounded-lg border border-zinc-300 px-4 py-2 text-sm font-semibold hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
+            >
+              How it works · 60 s
+            </Link>
+            <Link href="/hedge" className="px-2 py-2 text-sm font-semibold text-brand-600 hover:underline dark:text-brand-400">
               Hedge my carry →
             </Link>
           </div>
         </div>
-        <RatesTable rates={rates} />
+        <FundingNow
+          rates={rates}
+          details={
+            <details className="mt-4 border-t border-zinc-200 pt-3 text-sm dark:border-zinc-800">
+              <summary className="cursor-pointer text-zinc-500 hover:text-zinc-900 dark:hover:text-white">Compare venues (exact numbers)</summary>
+              <div className="mt-3">
+                <RatesTable rates={rates} />
+              </div>
+            </details>
+          }
+        />
       </section>
 
       <section className="grid gap-4 sm:grid-cols-3">
         {[
-          ["1 · Pick a window", "Each market asks one question: will Phoenix funding average strictly above a strike over a fixed 6h or 24h window? Trading closes when the window opens."],
-          ["2 · Buy YES or NO", "Tokens pay 1 mUSDC if right, 0 if wrong. The price is the market's probability, quoted by the pm-AMM from block one."],
-          ["3 · Auto-resolution", "After the window, our keeper averages Phoenix's settled hourly prints (under 80% coverage resolves NO), resolves on-chain with the samples' sha256 in a memo."],
+          [
+            "1 · Pick a question",
+            "Each market asks one thing: will funding average above the normal level over the next 6 or 24 hours? Betting closes when the clock starts.",
+          ],
+          [
+            "2 · Bet YES or NO",
+            "The price is the crowd's odds: YES at 60¢ means a 60 % chance. Each winning share pays $1, a losing one $0. Play money.",
+          ],
+          [
+            "3 · Automatic, checkable result",
+            "When the time is up, we average Phoenix's published hourly funding and pay winners. Anyone can re-check the math on the proofs page.",
+          ],
         ].map(([t, d]) => (
           <div key={t} className="card p-4">
             <div className="text-sm font-semibold">{t}</div>
@@ -77,14 +110,14 @@ export default async function Home({ searchParams }: { searchParams: SP }) {
           <div>
             <h2 className="text-xl font-semibold">Open markets</h2>
             <p className="text-sm text-zinc-500">
-              {markets.length} market{markets.length === 1 ? "" : "s"} trading · soonest close first · YES % = implied probability{" "}
+              {markets.length} market{markets.length === 1 ? "" : "s"} you can bet on · closing soonest first{" "}
               {DATA_IS_MOCK ? <MockNote>mock data</MockNote> : <span className="text-xs">· live from Solana devnet</span>}
               {all === null && <MockNote>chain unavailable, retry shortly</MockNote>}
             </p>
           </div>
           <div className="flex flex-wrap gap-2 text-sm">
             <Chips items={[["All", undefined], ...ASSETS.map((a) => [a, a] as [string, string])]} current={filter.asset} make={(v) => href({ asset: v })} />
-            <Chips items={[["6h + 24h", undefined], ["6h", "6"], ["24h", "24"]]} current={filter.windowHours?.toString()} make={(v) => href({ window: v })} />
+            <Chips items={[["6 h + 24 h", undefined], ["6 h", "6"], ["24 h", "24"]]} current={filter.windowHours?.toString()} make={(v) => href({ window: v })} />
           </div>
         </div>
         <MarketList markets={markets} now={now} />
@@ -93,11 +126,12 @@ export default async function Home({ searchParams }: { searchParams: SP }) {
       {inWindow.length > 0 && (
         <section className="space-y-3">
           <div>
-            <h2 className="text-xl font-semibold">In the averaging window</h2>
+            <h2 className="text-xl font-semibold">Running now</h2>
             <p className="text-sm text-zinc-500">
-              Trading closed when the window opened. The keeper resolves each market 5 min after its window ends.{" "}
+              Betting is closed and the average is being counted, hour by hour. Open one to see who&apos;s winning. Results are posted
+              a few minutes after the end.{" "}
               <Link href="/proofs" className="text-brand-600 hover:underline dark:text-brand-400">
-                Resolved markets and proofs →
+                Past results and proofs →
               </Link>
             </p>
           </div>

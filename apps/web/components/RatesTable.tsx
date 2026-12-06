@@ -10,7 +10,7 @@ export function RatesTable({ rates }: { rates: LatestRate[] }) {
   return (
     <div className="card overflow-hidden">
       <div className="flex items-baseline justify-between border-b border-zinc-200 px-4 py-3 dark:border-zinc-800">
-        <h2 className="font-semibold">Live funding, annualized</h2>
+        <h2 className="font-semibold">Funding on every venue, %/yr</h2>
         {ts && <span className="text-xs text-zinc-500">current hour · {utc(ts)}</span>}
       </div>
       <div className="overflow-x-auto">
@@ -38,7 +38,7 @@ export function RatesTable({ rates }: { rates: LatestRate[] }) {
                         <div className={`text-base font-semibold group-hover:underline ${r.apr < 0 ? "text-rose-600 dark:text-rose-400" : ""}`}>
                           {pct(r.apr)}
                         </div>
-                        <div className="text-xs text-zinc-500">24h avg {pct(r.avg24hApr)}</div>
+                        <div className="text-xs text-zinc-500">last 24 h {pct(r.avg24hApr)}</div>
                       </Link>
                     </td>
                   );
@@ -49,7 +49,7 @@ export function RatesTable({ rates }: { rates: LatestRate[] }) {
         </table>
       </div>
       <p className="border-t border-zinc-200 px-4 py-2 text-xs text-zinc-500 dark:border-zinc-800">
-        Predicted rate for the current hour, × 8,760. Positive = longs pay shorts. Markets settle on Phoenix; Pacifica and Hyperliquid are shown for comparison. Updated every minute.
+        Funding = the fee longs pay shorts every hour, shown as a yearly rate (current-hour estimate × 8,760). Negative = shorts pay longs. Markets use Phoenix only; Pacifica and Hyperliquid are shown for comparison. Updated every minute.
       </p>
     </div>
   );

@@ -154,6 +154,39 @@ export function readableError(e: unknown): string {
   return msg.length > 220 ? msg.slice(0, 220) + "…" : msg;
 }
 
+export interface FriendlyTradeError {
+  /** One plain-English sentence for the main UI. */
+  message: string;
+  /** Technical text (program log / RPC error) for a collapsed "Details" block. */
+  detail: string;
+  /** What the UI can offer: add practice money / fee credits, or nothing. */
+  fix?: "money" | "fees";
+  /** Transaction signature if one was sent (the bet may still have gone through). */
+  signature?: string;
+}
+
+/** Plain-English version of a failed bet / cash-out / collect (no raw RPC errors in the main UI). */
+export function friendlyTradeError(e: unknown): FriendlyTradeError {
+  const detail = readableError(e);
+  const raw = `${detail} ${e instanceof Error ? e.message : String(e)}`;
+  const signature = /\(([1-9A-HJ-NP-Za-km-z]{60,90})\)/.exec(raw)?.[1];
+  const out = (message: string, fix?: FriendlyTradeError["fix"]): FriendlyTradeError => ({ message, detail, fix, signature });
+  if (/User rejected|rejected the request|Signature request rejected/i.test(raw)) return out("You cancelled the request in your wallet. Nothing was sent.");
+  if (/devnet SOL|insufficient lamports|funds for rent|no record of a prior credit/i.test(raw))
+    return out("Your account needs a little fee credit before it can bet.", "fees");
+  if (/Insufficient user token balance|Insufficient mUSDC|insufficient funds/i.test(raw)) return out("You don't have enough practice money for this.", "money");
+  if (/Slippage|below minimum/i.test(raw)) return out("The price moved while your bet was being sent. Check the new numbers and try again.");
+  if (/Market has expired|resolved or expired|already resolved|no swaps/i.test(raw)) return out("Betting on this market has closed.");
+  if (/Insufficient liquidity/i.test(raw)) return out("That amount is too big for this market right now. Try a smaller amount.");
+  if (/not resolved/i.test(raw)) return out("The result isn't in yet. Winnings can be collected once the market has a result.");
+  if (/expired before confirmation|confirmation timeout/i.test(raw))
+    return out("The network didn't confirm in time. Check “My bets” before trying again: it may have gone through.");
+  if (/429|Too many requests|rate.?limit|Failed to fetch|NetworkError|fetch failed|ECONN|timed? ?out/i.test(raw))
+    return out("The network is busy right now. Wait a few seconds and try again.");
+  if (/transaction failed/i.test(raw)) return out("It didn't go through and your balance is unchanged. Please try again in a moment.");
+  return out("Something went wrong. Please try again in a moment.");
+}
+
 /** Sign, send, and poll for confirmation (no websocket). Returns the signature. */
 export async function sendAndConfirm(conn: Connection, signer: TxSigner, ixs: TransactionInstruction[]): Promise<string> {
   const { blockhash, lastValidBlockHeight } = await conn.getLatestBlockhash("confirmed");

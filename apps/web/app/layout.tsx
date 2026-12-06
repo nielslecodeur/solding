@@ -33,7 +33,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         </Providers>
         <footer className="border-t border-zinc-200 dark:border-zinc-800">
           <div className="bg-amber-50 px-4 py-2.5 text-center text-sm font-medium text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">
-            Devnet only — play money (mUSDC). Not available as real-money betting.
+            Play money only. Runs on Solana devnet, nothing real at stake.
           </div>
           <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-4 text-xs text-zinc-500">
             <span>Solding · funding-rate prediction markets on Solana · built on Spark&apos;s pm-AMM</span>

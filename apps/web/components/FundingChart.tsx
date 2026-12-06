@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { pct, strikePct, utc } from "@/lib/format";
+import { localTime, pct, strikePct, utc } from "@/lib/format";
 
 export interface ChartPoint {
   ts: number;
@@ -18,12 +18,14 @@ interface Props {
   /** TWAP of the in-window settled samples (final if resolved, running otherwise). */
   twapApr: number | null;
   twapLabel: string;
+  /** Word in front of the strike line ("normal", "line"). Default "line". */
+  strikeLabel?: string;
 }
 
 const H = 280;
 const M = { top: 22, right: 84, bottom: 28, left: 44 };
 
-export function FundingChart({ points, strikeApr, windowStart, windowEnd, now, twapApr, twapLabel }: Props) {
+export function FundingChart({ points, strikeApr, windowStart, windowEnd, now, twapApr, twapLabel, strikeLabel = "line" }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const [w, setW] = useState(720);
   const [hover, setHover] = useState<number | null>(null);
@@ -91,12 +93,12 @@ export function FundingChart({ points, strikeApr, windowStart, windowEnd, now, t
         onPointerMove={onMove}
         onPointerLeave={() => setHover(null)}
         role="img"
-        aria-label={`Hourly funding APR with strike ${pct(strikeApr)} and averaging window`}
+        aria-label={`Hourly funding, as a yearly rate, with the ${strikePct(strikeApr)} line and the hours that count`}
       >
         {/* averaging window */}
         <rect x={wx0} y={M.top} width={Math.max(wx1 - wx0, 0)} height={ih} className="fill-brand-500/10 dark:fill-brand-400/10" />
         <text x={wx0 + 6} y={M.top - 8} className="fill-brand-700 text-[11px] font-medium dark:fill-brand-400">
-          averaging window
+          hours that count
         </text>
 
         {/* grid + y axis */}
@@ -136,7 +138,7 @@ export function FundingChart({ points, strikeApr, windowStart, windowEnd, now, t
         {/* strike */}
         <line x1={M.left} x2={M.left + iw} y1={strikeY} y2={strikeY} className="stroke-zinc-700 dark:stroke-zinc-300" strokeWidth={1.5} strokeDasharray="6 4" />
         <text x={M.left + iw + 6} y={strikeY + 4} className="num fill-zinc-700 text-[11px] font-semibold dark:fill-zinc-300">
-          strike {strikePct(strikeApr)}
+          {strikeLabel} {strikePct(strikeApr)}
         </text>
 
         {/* funding line */}
@@ -190,10 +192,12 @@ export function FundingChart({ points, strikeApr, windowStart, windowEnd, now, t
           className="pointer-events-none absolute top-2 z-10 rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs shadow-md dark:border-zinc-700 dark:bg-zinc-900"
           style={sx(hp.ts) > w / 2 ? { right: w - sx(hp.ts) + 12 } : { left: sx(hp.ts) + 12 }}
         >
-          <div className="text-zinc-500">{utc(hp.ts)}</div>
-          <div className="num mt-0.5 text-sm font-semibold">{pct(hp.apr, 2)} APR</div>
           <div className="text-zinc-500">
-            {hp.kind === "predicted" ? "current estimate" : "settled"} · {(hp.apr / 8760 * 100).toFixed(5)}%/h
+            {localTime(hp.ts)} your time · {utc(hp.ts)}
+          </div>
+          <div className="num mt-0.5 text-sm font-semibold">{pct(hp.apr, 2)}/yr</div>
+          <div className="text-zinc-500">
+            {hp.kind === "predicted" ? "this hour, estimate" : "paid"} · {((hp.apr / 8760) * 100).toFixed(5)}% that hour
           </div>
         </div>
       )}

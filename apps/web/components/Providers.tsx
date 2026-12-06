@@ -4,10 +4,11 @@ import { ConnectionProvider, WalletProvider, useWallet } from "@solana/wallet-ad
 import { WalletModalProvider } from "@solana/wallet-adapter-react-ui";
 import { SolflareWalletAdapter } from "@solana/wallet-adapter-solflare";
 import { PublicKey, type Connection, type Transaction } from "@solana/web3.js";
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { burnerKeypair, claimMusdc, claimSol, loadBurner, newBurner, saveBurner, type Burner } from "@/lib/burner";
 import { browserRpcUrl, makeConnection } from "@/lib/rpc";
 import { fetchPortfolio, keypairSigner, type Portfolio, type TxSigner } from "@/lib/trade";
+import { MIN_SOL, MIN_USDC, ONBOARDING_IDLE, faucetFailure, sponsorFailure, type OnboardingState } from "@/lib/onboarding";
 import "@solana/wallet-adapter-react-ui/styles.css";
 
 export function Providers({ children }: { children: ReactNode }) {
@@ -45,6 +46,16 @@ interface TraderCtx {
   portfolio: Portfolio | null;
   busy: boolean;
   fundingLog: FundingLog[];
+  /** One-click onboarding progress ("Play with $1,000 practice money"). */
+  onboarding: OnboardingState;
+  /**
+   * Create the practice account (burner) if needed, then add practice money (Spark faucet) and fee credits
+   * (/api/sponsor) for whatever is missing. Also used as "Try again" / top-up for an existing practice account.
+   * Resolves true when the account is ready to bet.
+   */
+  startPractice: () => Promise<boolean>;
+  dismissOnboarding: () => void;
+  /** Same as startPractice (kept for compatibility). */
   startBurner: () => Promise<void>;
   endBurner: () => void;
   /** Faucet mUSDC + sponsor SOL for the active address (burner or wallet). */
@@ -61,6 +72,8 @@ function TraderProvider({ children, endpoint }: { children: ReactNode; endpoint:
   const [portfolio, setPortfolio] = useState<Portfolio | null>(null);
   const [busy, setBusy] = useState(false);
   const [fundingLog, setFundingLog] = useState<FundingLog[]>([]);
+  const [onboarding, setOnboarding] = useState<OnboardingState>(ONBOARDING_IDLE);
+  const onboardingRun = useRef(false);
 
   useEffect(() => setBurner(loadBurner()), []);
 
@@ -114,16 +127,82 @@ function TraderProvider({ children, endpoint }: { children: ReactNode; endpoint:
     [],
   );
 
-  const startBurner = useCallback(async () => {
+  const startPractice = useCallback(async (): Promise<boolean> => {
+    if (onboardingRun.current) return false;
+    onboardingRun.current = true;
     setBusy(true);
+    setOnboarding({ phase: "running", step: 1, error: null });
     try {
-      const b = newBurner();
-      setBurner(b);
-      await fund(b.publicKey);
+      // Step 1: practice account (instant, kept in this browser).
+      let b = burner;
+      let before: Portfolio | null = null;
+      if (!b) {
+        b = newBurner();
+        setBurner(b);
+        await new Promise((r) => setTimeout(r, 400)); // let the user see step 1
+      } else {
+        before = await fetchPortfolio(connection, new PublicKey(b.publicKey)).catch(() => null);
+      }
+      const owner = new PublicKey(b.publicKey);
+      const logs: FundingLog[] = [];
+
+      // Step 2: practice money (Spark faucet, called from the browser: the visitor's own IP quota).
+      if (!before || before.usdc < MIN_USDC) {
+        setOnboarding({ phase: "running", step: 2, error: null });
+        const r = await claimMusdc(owner);
+        if (!r.ok) {
+          logs.push({ kind: "mUSDC", ok: false, text: r.error });
+          setFundingLog(logs);
+          setOnboarding({ phase: "error", step: 2, error: faucetFailure(r) });
+          return false;
+        }
+        logs.push({ kind: "mUSDC", ok: true, text: `+${r.amount.toLocaleString("en-US")} practice money`, signature: r.signature });
+      }
+
+      // Step 3: fee credits (devnet SOL from our sponsor).
+      if (!before || before.sol < MIN_SOL) {
+        setOnboarding({ phase: "running", step: 3, error: null });
+        const r = await claimSol(owner);
+        if (!r.ok) {
+          const fail = sponsorFailure(r);
+          if (fail) {
+            logs.push({ kind: "SOL", ok: false, text: r.error });
+            setFundingLog(logs);
+            setOnboarding({ phase: "error", step: 3, error: fail });
+            return false;
+          }
+        } else logs.push({ kind: "SOL", ok: true, text: "Fees covered by Solding", signature: r.signature });
+      }
+
+      setFundingLog(logs);
+      setOnboarding({ phase: "done", step: 3, error: null });
+      // Read the new balances now and once more a few seconds later (faucet tx may land after its reply).
+      fetchPortfolio(connection, owner).then(setPortfolio, () => {});
+      setTimeout(() => fetchPortfolio(connection, owner).then(setPortfolio, () => {}), 4000);
+      return true;
+    } catch (e) {
+      setOnboarding({
+        phase: "error",
+        step: 1,
+        error: {
+          title: "Setup didn't finish",
+          message: "Something went wrong. Try again in a moment.",
+          detail: e instanceof Error ? e.message : String(e),
+          retryable: true,
+        },
+      });
+      return false;
     } finally {
+      onboardingRun.current = false;
       setBusy(false);
     }
-  }, [fund]);
+  }, [burner, connection]);
+
+  const startBurner = useCallback(async () => {
+    await startPractice();
+  }, [startPractice]);
+
+  const dismissOnboarding = useCallback(() => setOnboarding(ONBOARDING_IDLE), []);
 
   const topUp = useCallback(
     async (what?: { sol?: boolean; musdc?: boolean }) => {
@@ -145,15 +224,32 @@ function TraderProvider({ children, endpoint }: { children: ReactNode; endpoint:
   }, [fundingLog, refresh]);
 
   const endBurner = useCallback(() => {
-    if (!confirm("Forget this burner wallet? Its devnet funds and positions stay on-chain but you lose the key.")) return;
+    if (!confirm("Leave this practice account? Its bets stay recorded, but you won't be able to use it again from this browser.")) return;
     saveBurner(null);
     setBurner(null);
     setFundingLog([]);
+    setOnboarding(ONBOARDING_IDLE);
   }, []);
 
   const value = useMemo<TraderCtx>(
-    () => ({ connection, address, kind, burner, signer, portfolio, busy, fundingLog, startBurner, endBurner, topUp, refresh }),
-    [connection, address, kind, burner, signer, portfolio, busy, fundingLog, startBurner, endBurner, topUp, refresh],
+    () => ({
+      connection,
+      address,
+      kind,
+      burner,
+      signer,
+      portfolio,
+      busy,
+      fundingLog,
+      onboarding,
+      startPractice,
+      dismissOnboarding,
+      startBurner,
+      endBurner,
+      topUp,
+      refresh,
+    }),
+    [connection, address, kind, burner, signer, portfolio, busy, fundingLog, onboarding, startPractice, dismissOnboarding, startBurner, endBurner, topUp, refresh],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
