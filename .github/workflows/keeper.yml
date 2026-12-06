@@ -6,6 +6,7 @@ name: keeper
 on:
   schedule:
     - cron: "7 * * * *"
+    - cron: "37 * * * *" # backup: GitHub sometimes skips scheduled runs; ticks are idempotent
   workflow_dispatch:
 
 permissions:
