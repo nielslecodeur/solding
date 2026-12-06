@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import Link from "next/link";
 import { Header } from "@/components/Header";
 import { Providers } from "@/components/Providers";
+import { TickerStrip } from "@/components/phoenix/TickerStrip";
 import { RESOLUTION_RULE_URL } from "@/lib/constants";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
@@ -10,9 +11,9 @@ const sans = Geist({ subsets: ["latin"], variable: "--font-geist-sans" });
 const mono = Geist_Mono({ subsets: ["latin"], variable: "--font-geist-mono" });
 
 export const metadata: Metadata = {
-  title: { default: "Solding — Trade the funding rate. Hedge your carry.", template: "%s · Solding" },
+  title: { default: "Solding — Funding insurance for Phoenix perps", template: "%s · Solding" },
   description:
-    "Binary prediction markets on Phoenix perp funding rates (Solana), traded on Spark's pm-AMM and resolved automatically from Phoenix's published hourly funding. Solana devnet, play money (mUSDC).",
+    "Hedge your Phoenix perp funding. Longs pay shorts every hour: lock the next 6 or 24 hours of SOL-PERP, BTC-PERP or ETH-PERP funding with one YES or NO. Data from Phoenix's public API, markets on Spark's pm-AMM, settled with on-chain proofs. Solana devnet, play money.",
 };
 
 export const viewport: Viewport = { themeColor: "#050506" };
@@ -23,6 +24,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="flex min-h-screen flex-col">
         <Providers>
           <Header />
+          <TickerStrip />
           <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">{children}</main>
         </Providers>
         <footer className="mt-16 border-t border-line">

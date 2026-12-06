@@ -7,6 +7,7 @@ import {
   compactUsd,
   fundingLevel,
   inWords,
+  isBaseline,
   marketTitle,
   pct,
   plainQuestion,
@@ -15,9 +16,10 @@ import {
   ruleText,
   shortHash,
   strikeName,
+  strikeApr as strikeAprLabel,
   strikePct,
-  strikeYr,
   technicalTitle,
+  tickerTitle,
   utc,
 } from "@/lib/format";
 import { FundingChart } from "@/components/FundingChart";
@@ -26,6 +28,9 @@ import { MockNote, Stat } from "@/components/ui";
 import { FundingGauge, LEVEL } from "@/components/FundingGauge";
 import { LiveBanner } from "@/components/LiveBanner";
 import { LocalTime, YourTime } from "@/components/LocalTime";
+import { MarketTicker } from "@/components/phoenix/MarketTicker";
+import { FundingClock } from "@/components/phoenix/FundingClock";
+import { getPhoenixMarketFast, phoenixMarketUrl } from "@/lib/phoenix/market";
 
 export const dynamic = "force-dynamic";
 
@@ -44,14 +49,19 @@ export default async function MarketPage({ params, searchParams }: { params: Par
   const s = m.spec;
   const now = Math.floor(Date.now() / 1000);
   const lookback = (m.windowHours >= 24 ? 48 : 24) * 3600;
-  const series = await data.getFundingSeries(s.venue, s.asset, s.windowStart - lookback, Math.min(s.windowEnd, now + 3600)).catch(() => []);
+  const isPhoenix = s.venue === "phoenix";
+  const [series, phx] = await Promise.all([
+    data.getFundingSeries(s.venue, s.asset, s.windowStart - lookback, Math.min(s.windowEnd, now + 3600)).catch(() => []),
+    isPhoenix && now < s.windowEnd + 3600 ? getPhoenixMarketFast(s.asset) : Promise.resolve(null),
+  ]);
   const inWindow = series.filter((p) => p.kind === "settled" && p.ts >= s.windowStart && p.ts < s.windowEnd);
   const runningTwap = inWindow.length ? inWindow.reduce((a, p) => a + p.apr, 0) / inWindow.length : null;
   const current = series.find((p) => p.kind === "predicted") ?? null;
   const r = m.resolution;
   const twap = r ? r.twapApr : runningTwap;
   const started = now >= s.windowStart;
-  const strikeLabel = strikePct(s.strikeApr) + " APR";
+  const strikeLabel = strikeAprLabel(s.strikeApr);
+  const baseline = isBaseline(s.strikeApr);
   const minSamples = Math.ceil(0.8 * m.windowHours);
 
   const yn = plainYesNo(s);
@@ -194,6 +204,8 @@ export default async function MarketPage({ params, searchParams }: { params: Par
 
   return (
     <div className="space-y-8">
+      {isPhoenix && <MarketTicker asset={s.asset} initial={phx} phoenixUrl={phoenixMarketUrl(s.asset)} />}
+
       <header className="relative">
         {/* dithered purple texture, top right (decorative) */}
         <div
@@ -208,27 +220,34 @@ export default async function MarketPage({ params, searchParams }: { params: Par
             {m.status === "open" ? (
               <span className="pill-live">
                 <span className="h-1.5 w-1.5 rounded-full bg-mint motion-safe:animate-pulse" />
-                betting open · closes in {inWords(m.tradingEndsAt - now)}
+                trading open · closes in {inWords(m.tradingEndsAt - now)}
               </span>
             ) : m.status === "closed" ? (
               <span className={`${pill} border border-line-strong text-zinc-300`}>
                 <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
-                {now < s.windowEnd ? `betting closed · result in ${inWords(s.windowEnd - now)}` : "result coming"}
+                {now < s.windowEnd ? `trading closed · result in ${inWords(s.windowEnd - now)}` : "result coming"}
               </span>
             ) : (
               <span className={`${pill} ${r?.outcome === "YES" ? "bg-yes/15 text-yes" : "bg-no-mark/15 text-no"}`}>
                 result: {r?.outcome === "YES" ? "YES" : "NO"}
               </span>
             )}
-            <span className="label-mono text-zinc-400">{s.asset}</span>
+            <span className="label-mono text-zinc-300">{s.asset}-PERP</span>
             <span className="text-zinc-700" aria-hidden>
               /
             </span>
-            <span className="label-mono">{m.windowHours}-hour average</span>
+            <span className="label-mono">{VENUE_LABEL[s.venue]}</span>
+            <span className="text-zinc-700" aria-hidden>
+              /
+            </span>
+            <span className="label-mono">{m.windowHours}h average</span>
             {DATA_IS_MOCK && <MockNote>mock data</MockNote>}
           </div>
-          <h1 className="mt-4 max-w-4xl text-3xl font-semibold leading-[1.1] tracking-tight text-balance text-white sm:text-5xl">{plainQuestion(s)}</h1>
-          <p className="mt-4 max-w-3xl leading-relaxed text-zinc-400">
+          <h1 className="num mt-4 max-w-4xl text-3xl font-semibold leading-[1.1] tracking-tight text-balance text-white sm:text-5xl" data-testid="market-title">
+            {tickerTitle(s)}
+          </h1>
+          <p className="mt-3 max-w-3xl text-lg leading-snug text-zinc-300 sm:text-xl">{plainQuestion(s)}</p>
+          <p className="mt-3 max-w-3xl leading-relaxed text-zinc-400">
             Averaged from <LocalTime ts={s.windowStart} className="font-medium text-zinc-100" /> to{" "}
             <LocalTime ts={s.windowEnd} className="font-medium text-zinc-100" />
             <YourTime />. <span className="text-yes">{yn.yes}</span>, <span className="text-no">{yn.no}</span>.{" "}
@@ -241,13 +260,36 @@ export default async function MarketPage({ params, searchParams }: { params: Par
               href="#trade"
               className="mt-5 inline-flex h-11 items-center rounded-xl bg-brand-500 px-5 text-sm font-semibold text-white transition-colors hover:bg-brand-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400 lg:hidden"
             >
-              Bet YES / NO ↓
+              Hedge with YES / NO ↓
             </a>
+          )}
+          {isPhoenix && (
+            <p className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[11px] uppercase tracking-[0.12em] text-zinc-500">
+              <a href={phoenixMarketUrl(s.asset)} target="_blank" rel="noreferrer" className="text-brand-400 transition-colors hover:text-white">
+                Phoenix → open {s.asset}-PERP ↗
+              </a>
+              <span aria-hidden className="text-zinc-700">
+                ·
+              </span>
+              <span>Data: Phoenix public API</span>
+            </p>
           )}
         </div>
       </header>
 
       <LiveBanner m={m} now={now} runningAvg={runningTwap} hoursSettled={inWindow.length} currentApr={current?.apr ?? null} />
+
+      <FundingClock
+        asset={s.asset}
+        strikeApr={s.strikeApr}
+        windowStart={s.windowStart}
+        windowEnd={s.windowEnd}
+        prints={series.filter((p) => p.kind === "settled").map((p) => ({ ts: p.ts, apr: p.apr }))}
+        initialNow={now}
+        live={isPhoenix}
+        initial={phx}
+        resolution={r ? { twapApr: r.twapApr, outcome: r.insufficientData ? "INVALID" : r.outcome } : null}
+      />
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="min-w-0 space-y-6">
@@ -267,24 +309,24 @@ export default async function MarketPage({ params, searchParams }: { params: Par
                   m.status === "resolved"
                     ? r?.resolvedAt && <LocalTime ts={r.resolvedAt} />
                     : m.status === "closed"
-                      ? "last odds (betting closed)"
+                      ? "last odds (trading closed)"
                       : `the crowd's odds · NO ${prob(1 - m.yesPrice)}`
                 }
               />
             </div>
             <div className="bg-surface p-5 sm:p-6">
-              <Stat label="Line to beat" value={<span className={`${big} text-white`}>{strikeYr(s.strikeApr).replace(" %/yr", "")} <span className="text-base font-normal text-zinc-500">%/yr</span></span>} sub={levelName ?? "average must be above it"} />
+              <Stat label="Strike" value={<span className={`${big} text-white`}>{strikePct(s.strikeApr)} <span className="text-base font-normal text-zinc-500">APR</span></span>} sub={levelName ?? `the ${m.windowHours}h average must be above it`} />
             </div>
             <div className="bg-surface p-5 sm:p-6">
               <Stat
                 label={r ? "Final average" : "Average so far"}
                 value={<span className={`${big} text-white`}>{twap === null ? "—" : `${(twap * 100).toFixed(2)}%`}</span>}
-                sub={r ? `${r.sampleCount} of ${m.windowHours} hours` : started ? `${inWindow.length} of ${m.windowHours} hours counted` : "starts when betting closes"}
+                sub={r ? `${r.sampleCount} of ${m.windowHours} hours` : started ? `${inWindow.length} of ${m.windowHours} hours counted` : "starts when trading closes"}
               />
             </div>
             <div className="bg-surface p-5 sm:p-6">
               <Stat
-                label={m.status === "open" ? "Betting closes in" : "Traded"}
+                label={m.status === "open" ? "Trading closes in" : "Traded"}
                 value={<span className={`${big} text-white`}>{m.status === "open" ? inWords(m.tradingEndsAt - now) : compactUsd(m.volumeUsdc)}</span>}
                 sub={m.status === "open" ? `${compactUsd(m.volumeUsdc)} traded · play money` : "play money (devnet)"}
               />
@@ -310,11 +352,11 @@ export default async function MarketPage({ params, searchParams }: { params: Par
               now={now}
               twapApr={twap}
               twapLabel={r ? "average" : "average so far"}
-              strikeLabel={levelName === "the normal level" ? "normal" : "line"}
+              strikeLabel={baseline ? "baseline" : "line"}
             />
             <p className="mt-3 border-t border-line pt-3 text-xs leading-relaxed text-zinc-500">
               Purple line: funding each hour (dot = this hour&apos;s estimate). Dashed: the line to beat. Green: the average of the hours that
-              count so far. Chart times in UTC; hover for details. Source: {VENUE_LABEL[s.venue]} public funding history.
+              count so far. Chart times in UTC; hover for details. Data: {VENUE_LABEL[s.venue]} public API (settled funding history).
             </p>
           </div>
 
@@ -322,10 +364,10 @@ export default async function MarketPage({ params, searchParams }: { params: Par
             <h2 className="text-lg font-semibold tracking-tight text-white">How you win</h2>
             <ul className="mt-3 space-y-2 text-sm leading-relaxed text-zinc-400">
               <li>
-                <b className="text-yes">YES</b> wins if {s.asset} funding averages above <span className="font-mono text-zinc-200">{strikeYr(s.strikeApr)}</span>
-                {levelName ? ` (${levelName})` : ""} over the {m.windowHours} hours. Otherwise <b className="text-no">NO</b> wins.
+                <b className="text-yes">YES</b> pays if {s.asset}-PERP funding averages above <span className="font-mono text-zinc-200">{strikeLabel}</span>
+                {levelName ? ` (${levelName})` : ""} over the {m.windowHours} hours: it hedges longs, who pay that funding. Otherwise <b className="text-no">NO</b> pays: it hedges shorts and carry.
               </li>
-              <li>Betting closes when the {m.windowHours} hours start, so nobody bets on a half-known average.</li>
+              <li>Trading closes when the {m.windowHours} hours start, so nobody trades on a half-known average.</li>
               <li>
                 The result is computed automatically from Phoenix&apos;s published numbers, and anyone can check it.{" "}
                 <Link href="/learn" className={link}>

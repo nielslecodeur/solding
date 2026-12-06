@@ -1,12 +1,12 @@
 "use client";
 
-// Bet slip (sports-betting style): pick YES / NO, pick an amount, read one plain sentence computed from the real
-// pm-AMM quote, place the bet. Cash out (sell) and collect winnings (redeem) stay available. Vocabulary: docs/UX_COPY.md.
+// Trade slip: pick YES (hedges longs) / NO (hedges shorts & carry), pick an amount, read one plain sentence computed
+// from the real pm-AMM quote, buy. Cash out (sell) and collect winnings (redeem) stay available. Vocabulary: docs/UX_COPY.md.
 import type { MarketAccount } from "@pm-amm/sdk";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { cents, prob, shortHash, utc } from "@/lib/format";
+import { SIDE_HEDGE, cents, prob, shortHash, utc } from "@/lib/format";
 import {
   buy,
   exactQuote,
@@ -66,7 +66,8 @@ export function TradePanel(props: Props) {
   const { marketId, pmAmmAddress, liquidityUsdc, strikeLabel, status, tradingEndsAt, windowEnd, resolvedOutcome, initialSide, initialAmount } = props;
   const { connection, address, kind, signer, portfolio, busy, topUp, refresh, fundingLog, onboarding, startPractice, dismissOnboarding } = useTrader();
   const router = useRouter();
-  const init = initialAmount && initialAmount > 0 ? Math.round(initialAmount * 100) / 100 : 50;
+  const prefilled = !!initialAmount && initialAmount > 0; // from a hedge CTA: /market/<id>?side=YES&amount=12#trade
+  const init = prefilled ? Math.round(initialAmount * 100) / 100 : 50;
   const [action, setAction] = useState<"buy" | "sell">("buy");
   const [side, setSide] = useState<Side>(initialSide ?? "YES");
   const [betAmount, setBetAmount] = useState(String(init));
@@ -135,10 +136,10 @@ export function TradePanel(props: Props) {
 
   const submit = () => {
     setLast(null);
-    if (!valid) return setError({ message: action === "buy" ? "Choose how much you want to bet." : "Choose how many shares to cash out." });
+    if (!valid) return setError({ message: action === "buy" ? "Choose an amount." : "Choose how many shares to cash out." });
     if (isMock) return run(() => mockBuy(side, amt, yesPrice, liquidityUsdc));
     if (!signer || !pmAmmAddress) return;
-    if (portfolio && portfolio.sol < MIN_SOL) return setError({ message: "Your account needs a little fee credit before it can bet.", fix: "fees" });
+    if (portfolio && portfolio.sol < MIN_SOL) return setError({ message: "Your account needs a little fee credit before it can trade.", fix: "fees" });
     if (action === "buy" && portfolio && amt > portfolio.usdc + 1e-9)
       return setError({
         message: `You have ${money(portfolio.usdc)} left. Pick a smaller amount.`,
@@ -180,13 +181,13 @@ export function TradePanel(props: Props) {
             </p>
             {hasPos && (
               <p className={`mt-3 text-sm font-medium ${won > 0 ? "text-mint" : "text-zinc-300"}`}>
-                {won > 0 ? `You won ${money(won)}.` : "Your bet didn't win this time."}
+                {won > 0 ? `Your position paid ${money(won)}.` : "Your position didn't pay out this time."}
               </p>
             )}
           </>
         ) : (
           <>
-            <div className="label-mono">Betting is closed</div>
+            <div className="label-mono">Trading is closed</div>
             <p className="mt-2 text-sm leading-relaxed text-zinc-400">
               Funding is being averaged over the {hours} hours until <LocalTime ts={windowEnd} />. The result comes in a few minutes after that.
             </p>
@@ -199,7 +200,7 @@ export function TradePanel(props: Props) {
             disabled={pending}
             className={`mt-4 h-12 w-full ${PRIMARY}`}
           >
-            {pending ? "Collecting…" : won > 0 ? `Collect winnings (${money(won)})` : "Clear this bet"}
+            {pending ? "Collecting…" : won > 0 ? `Collect winnings (${money(won)})` : "Clear this position"}
           </button>
         )}
         {error && <TradeError error={error} />}
@@ -237,7 +238,7 @@ export function TradePanel(props: Props) {
       >
         <div className={`text-2xl font-semibold tracking-wide ${yes ? "text-yes" : "text-no"}`}>{s}</div>
         <div className={`num mt-0.5 font-mono text-[11px] ${on ? "text-zinc-200" : "text-zinc-500"}`}>
-          {held ? `you have ${pos[s].toFixed(2)}` : `${prob(sidePrice(s))} chance`}
+          {held ? `you have ${pos[s].toFixed(2)}` : `${prob(sidePrice(s))} chance · ${yes ? SIDE_HEDGE.yes : SIDE_HEDGE.no}`}
         </div>
       </button>
     );
@@ -257,7 +258,7 @@ export function TradePanel(props: Props) {
                   action === a ? "bg-white text-black" : "text-zinc-400 hover:text-white"
                 }`}
               >
-                {a === "buy" ? "Bet" : "Cash out"}
+                {a === "buy" ? "Buy" : "Cash out"}
               </button>
             ),
           )}
@@ -274,12 +275,15 @@ export function TradePanel(props: Props) {
       </div>
       {action === "buy" && (
         <p className="mt-2.5 text-xs leading-relaxed text-zinc-500">
-          <SideWord s={side} /> wins if {condition(side, strike, strikeLabel)}, averaged over the {hours} hours from <LocalTime ts={tradingEndsAt} />. Bets close then.
+          <SideWord s={side} /> wins if {condition(side, strike, strikeLabel)}, averaged over the {hours} hours from <LocalTime ts={tradingEndsAt} />. Trading closes then.
         </p>
       )}
 
       {/* amount */}
-      <div className="label-mono mt-5">{action === "buy" ? "How much?" : "How many shares?"}</div>
+      <div className="label-mono mt-5">
+        {action === "buy" ? "How much?" : "How many shares?"}
+        {action === "buy" && prefilled && <span className="ml-2 normal-case tracking-normal text-zinc-500">sized from your perp position</span>}
+      </div>
       {action === "buy" ? (
         <>
           <div className="mt-2 grid grid-cols-4 gap-1.5">
@@ -318,7 +322,7 @@ export function TradePanel(props: Props) {
                 id="amt"
                 ref={customRef}
                 inputMode="decimal"
-                aria-label="Bet amount in dollars (play money)"
+                aria-label="Amount in dollars (play money)"
                 value={betAmount}
                 onChange={(e) => {
                   setBetAmount(e.target.value.replace(/[^0-9.]/g, ""));
@@ -367,12 +371,12 @@ export function TradePanel(props: Props) {
         {action === "buy" ? (
           q && valid ? (
             <>
-              Bet <b className="num font-semibold text-white">{money(amt)}</b> on <SideWord s={side} /> → get{" "}
+              Buy <b className="num font-semibold text-white">{money(amt)}</b> of <SideWord s={side} /> → get{" "}
               <b className="num text-3xl font-semibold leading-none tracking-tight text-mint">{money(shares)}</b> if {condition(side, strike, strikeLabel)}.
               Otherwise you lose <b className="num font-semibold text-white">{money(amt)}</b>.
             </>
           ) : (
-            <span className="text-zinc-500">{valid ? "Getting the latest price…" : "Pick an amount to see what you could win."}</span>
+            <span className="text-zinc-500">{valid ? "Getting the latest price…" : "Pick an amount to see the payout."}</span>
           )
         ) : q && valid ? (
           <>
@@ -387,7 +391,7 @@ export function TradePanel(props: Props) {
       {action === "buy" && (
         <dl className="num mt-4 grid grid-cols-3 gap-1.5">
           <Stat k="Potential profit" v={q && valid ? `${profit >= 0 ? "+" : "−"}${money(Math.abs(profit))}` : "—"} good />
-          <Stat k="Odds" v={q && valid ? `${(shares / amt).toFixed(2)}×` : "—"} hint="What you get back per $1 bet if you win" />
+          <Stat k="Odds" v={q && valid ? `${(shares / amt).toFixed(2)}×` : "—"} hint="What you get back per $1 if your side pays out" />
           <Stat k="Chance" v={prob(sidePrice(side))} hint="The market's current estimate (price of one share)" />
         </dl>
       )}
@@ -406,10 +410,10 @@ export function TradePanel(props: Props) {
         >
           {pending
             ? action === "buy"
-              ? "Placing your bet…"
+              ? "Buying…"
               : "Cashing out…"
             : action === "buy"
-              ? `Bet ${valid ? money(amt) : "$0"} on ${side}`
+              ? `Buy ${side} for ${valid ? money(amt) : "$0"}`
               : `Cash out${q && valid ? ` ${money(q.out)}` : ""}`}
         </button>
       )}
@@ -457,7 +461,7 @@ export function TradePanel(props: Props) {
       )}
       {kind === "burner" && onboarding.phase === "done" && !last && (
         <div className="mt-3 flex items-start justify-between gap-2 rounded-xl border border-mint/20 bg-mint/[0.07] p-3 text-xs text-mint">
-          <span>✓ You&apos;re all set. Your practice money is ready: pick a side and place your first bet.</span>
+          <span>✓ You&apos;re all set. Your practice money is ready: pick a side and open your first position.</span>
           <button onClick={dismissOnboarding} className="opacity-60 hover:opacity-100" aria-label="Dismiss">
             ✕
           </button>
@@ -490,7 +494,7 @@ export function TradePanel(props: Props) {
           <Row k={action === "buy" ? "Shares you get" : "Shares sold"} v={q ? (action === "buy" ? q.out : amt).toFixed(2) : "—"} />
           <Row k="Fee (2 %)" v={q ? money(q.fee) : "—"} />
           <Row k="YES chance after this" v={q ? prob(q.newYesPrice) : "—"} />
-          <Row k="Bets close" v={utc(tradingEndsAt)} />
+          <Row k="Trading closes" v={utc(tradingEndsAt)} />
           <Row k="Averaging ends" v={utc(windowEnd)} />
         </dl>
         <p className="mt-2">
@@ -512,13 +516,13 @@ function strikeOf(explicit: number | undefined, marketId: string, label: string)
   return m ? Number(m[1]) / 100 : null;
 }
 
-/** Plain condition for a side ("funding averages above the normal level (10.95 %/yr)"). */
+/** Plain condition for a side ("funding averages above the Phoenix baseline (10.95% APR)"). */
 function condition(side: Side, k: number | null, label: string): string {
-  const kTxt = k !== null ? `${+(k * 100).toFixed(2)} %/yr` : label;
+  const kTxt = k !== null ? `${+(k * 100).toFixed(2)}% APR` : label;
   const normal = k !== null && Math.abs(k - NORMAL_APR) < 1e-6;
   const justBelow = k !== null && !normal && k < NORMAL_APR && k >= NORMAL_APR - 0.02;
-  if (normal) return side === "YES" ? `funding averages above the normal level (${kTxt})` : `funding stays at the normal level or lower (${kTxt} or less)`;
-  if (justBelow) return side === "YES" ? `funding doesn't drop below normal (averages above ${kTxt})` : `funding drops below normal (averages ${kTxt} or less)`;
+  if (normal) return side === "YES" ? `funding averages above the Phoenix baseline (${kTxt})` : `funding stays at the Phoenix baseline or lower (${kTxt} or less)`;
+  if (justBelow) return side === "YES" ? `funding stays near the baseline (averages above ${kTxt})` : `funding dips below the baseline (averages ${kTxt} or less)`;
   return side === "YES" ? `funding averages above ${kTxt}` : `funding averages ${kTxt} or less`;
 }
 
@@ -577,7 +581,7 @@ function TxLine({ r }: { r: TradeResult }) {
     r.action === "redeem"
       ? "Winnings collected."
       : r.action === "buy"
-        ? `Bet placed: ${r.expectedOut.toFixed(2)} ${r.side} shares for ${money(r.amountIn)}.`
+        ? `Bought ${r.expectedOut.toFixed(2)} ${r.side} shares for ${money(r.amountIn)}.`
         : `Cashed out ${r.amountIn.toFixed(2)} ${r.side} shares for ${money(r.expectedOut)}.`;
   return (
     <div className="mt-3 rounded-xl border border-mint/20 bg-mint/[0.07] p-3 text-xs text-zinc-300">
@@ -594,7 +598,7 @@ function TxLine({ r }: { r: TradeResult }) {
           </a>
         )}
         <Link href="/portfolio" className="underline hover:text-white">
-          See it in My bets →
+          See it in My positions →
         </Link>
       </div>
     </div>
@@ -614,7 +618,7 @@ function PositionLine({ pos }: { pos: { YES: number; NO: number } }) {
   const parts = (["YES", "NO"] as const).filter((s) => pos[s] > 0);
   return (
     <div className="num mt-4 border-t border-line pt-3 text-xs text-zinc-400" data-testid="position">
-      Your bet here:{" "}
+      Your position here:{" "}
       {parts.map((s, i) => (
         <span key={s}>
           {i > 0 && " · "}

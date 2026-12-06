@@ -8,6 +8,7 @@ import { FundingNow } from "@/components/FundingGauge";
 import { IntroCard } from "@/components/learn/IntroCard";
 import { PracticeStart } from "@/components/onboarding/PracticeStart";
 import { MarketList } from "@/components/MarketList";
+import { FundingCheck } from "@/components/phoenix/FundingCheck";
 import { MockNote, Stat } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
@@ -19,19 +20,56 @@ const BTN_OUTLINE =
 
 const BIG = "text-2xl sm:text-3xl";
 
+const BTN_PRIMARY =
+  "inline-flex h-11 items-center rounded-xl bg-brand-500 px-4 text-sm font-semibold text-white transition-colors duration-150 hover:bg-brand-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-400";
+
 const STEPS = [
   [
-    "Pick a question",
-    "Each market asks one thing: will funding average above the normal level over the next 6 or 24 hours? Betting closes when the clock starts.",
+    "Check your funding",
+    "Phoenix settles funding every hour: when the APR is positive, longs pay shorts. See what your SOL, BTC or ETH perp pays or earns right now.",
   ],
   [
-    "Bet YES or NO",
-    "The price is the crowd's odds: YES at 60¢ means a 60 % chance. Each winning share pays $1, a losing one $0. Play money.",
+    "Lock it with YES or NO",
+    "Each market is one line: “SOL-PERP funding > 10.95% APR · 24h”. YES pays $1 a share if the average runs above it (longs' hedge), NO pays if it doesn't (carry hedge).",
   ],
   [
-    "Automatic, checkable result",
-    "When the time is up, we average Phoenix's published hourly funding and pay winners. Anyone can re-check the math on the proofs page.",
+    "Settled from Phoenix, provably",
+    "At the end of the window we average Phoenix's published hourly funding and settle on Solana with a fingerprint of the inputs. Re-check any result on Proofs.",
   ],
+];
+
+/** Two personas: who pays funding, who earns it, and which side covers each. Illustrative prices. */
+const PERSONAS = [
+  {
+    key: "long",
+    tag: "You pay funding",
+    who: "Long SOL-PERP",
+    side: "YES" as const,
+    risk: "A funding spike eats your PnL, even when price goes your way.",
+    example: (
+      <>
+        <b>$50,000 long</b> at the 10.95% baseline pays about <b>$15 a day</b>. Buy <b>25 YES at 40¢</b> on “SOL-PERP funding &gt;
+        10.95% APR · 24h” for <b>$10</b>. Funding runs hot → you collect <b>$25</b>, enough to cover a day at ~29% APR. It stays at
+        the baseline → you lose the $10, and your funding bill stayed low.
+      </>
+    ),
+    cta: "Hedge my long",
+  },
+  {
+    key: "short",
+    tag: "You earn funding",
+    who: "Short · carry · basis",
+    side: "NO" as const,
+    risk: "Funding drops and your yield dries up, while your hedge stays on.",
+    example: (
+      <>
+        <b>$100,000 carry</b> (spot SOL + short SOL-PERP) earns about <b>$30 a day</b> at the baseline. Buy <b>27 NO at 15¢</b> on
+        “SOL-PERP funding &gt; 10% APR · 24h” for about <b>$4</b>. Funding collapses → you collect <b>$27</b>, most of the day&apos;s
+        income. It holds → you keep the carry, minus $4.
+      </>
+    ),
+    cta: "Hedge my carry",
+  },
 ];
 
 export default async function Home({ searchParams }: { searchParams: SP }) {
@@ -71,31 +109,33 @@ export default async function Home({ searchParams }: { searchParams: SP }) {
         <div className="relative grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:items-center lg:gap-12">
           <div>
             <span className="inline-flex items-center gap-2 rounded-full border border-line-strong bg-surface/80 px-2.5 py-1 font-mono text-[11px] font-medium uppercase tracking-wider text-zinc-300">
-              <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-brand-400" />
-              Funding-rate prediction markets on Solana
+              <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-orange-500" />
+              Funding insurance for Phoenix perps
             </span>
             <h1 className="mt-5 text-4xl font-semibold leading-[1.05] tracking-tight text-white sm:text-5xl lg:text-6xl">
-              Bet on whether Solana traders
+              Funding moves.
               <br />
-              <span className="bg-linear-to-r from-brand-400 to-mint bg-clip-text text-transparent">pay more than normal.</span>
+              <span className="bg-linear-to-r from-brand-400 to-mint bg-clip-text text-transparent">Your PnL shouldn&apos;t.</span>
             </h1>
             <p className="mt-6 max-w-lg text-base leading-relaxed text-zinc-400 [&_b]:font-semibold [&_b]:text-zinc-100">
-              Every hour, traders betting on a price rise pay a small fee to those betting on a fall. That fee is <b>funding</b>. On
-              Phoenix it sits at a <b>normal level</b> of 10.95 %/yr when markets are calm, and runs hot when everyone piles in. Pick a
-              market, bet YES or NO on the next 6 or 24 hours, and get paid automatically when it ends.
+              On Phoenix, <b>longs pay shorts every hour</b>. Long? A funding spike eats your PnL. Short, carry or basis? A funding drop
+              kills your yield. <b>Lock the next 6 or 24 hours of funding with a one-click hedge</b>: YES covers longs, NO covers carry.
+            </p>
+            <p className="mt-3 max-w-lg font-mono text-[11px] uppercase tracking-wider text-zinc-500">
+              Phoenix public API · Spark pm-AMM · Solana devnet, play money
             </p>
             <div className="mt-8 max-w-sm">
               <PracticeStart />
             </div>
             <div className="mt-6 flex flex-wrap items-center gap-3">
+              <Link href="/hedge" className={BTN_OUTLINE}>
+                Check my funding
+              </Link>
               <a href="#markets" className={BTN_OUTLINE}>
                 See the markets
               </a>
-              <Link href="/learn" className={BTN_OUTLINE}>
-                How it works · 60 s
-              </Link>
-              <Link href="/hedge" className="px-2 py-2 text-sm font-semibold text-brand-400 hover:underline">
-                Hedge my carry →
+              <Link href="/learn" className="px-2 py-2 text-sm font-semibold text-brand-400 hover:underline">
+                How it works · 60 s →
               </Link>
             </div>
           </div>
@@ -104,13 +144,13 @@ export default async function Home({ searchParams }: { searchParams: SP }) {
             stats={
               <>
                 <StatCell>
-                  <Stat label="Open" value={<span className={`${BIG} text-mint`}>{count("open")}</span>} sub="markets" />
+                  <Stat label="Open" value={<span className={`${BIG} text-mint`}>{count("open")}</span>} sub="hedges to buy" />
                 </StatCell>
                 <StatCell>
-                  <Stat label="Running" value={<span className={`${BIG} text-white`}>{count("closed")}</span>} sub="counting now" />
+                  <Stat label="Running" value={<span className={`${BIG} text-white`}>{count("closed")}</span>} sub="windows live" />
                 </StatCell>
                 <StatCell>
-                  <Stat label="Results" value={<span className={`${BIG} text-white`}>{count("resolved")}</span>} sub="posted" />
+                  <Stat label="Settled" value={<span className={`${BIG} text-white`}>{count("resolved")}</span>} sub="with proofs" />
                 </StatCell>
               </>
             }
@@ -131,6 +171,59 @@ export default async function Home({ searchParams }: { searchParams: SP }) {
         </div>
       </section>
 
+      <FundingCheck compact />
+
+      <section className="space-y-6" aria-labelledby="who">
+        <div>
+          <h2 id="who" className="text-2xl font-semibold tracking-tight text-white sm:text-3xl">
+            Which side of funding are you on?
+          </h2>
+          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-zinc-400">
+            Every Phoenix perp position either pays funding or earns it. YES covers the side that pays, NO the side that earns. Prices below are examples.
+          </p>
+        </div>
+        <div className="grid gap-4 md:grid-cols-2">
+          {PERSONAS.map((p) => {
+            const yes = p.side === "YES";
+            return (
+              <div
+                key={p.key}
+                className="flex flex-col rounded-2xl border border-line bg-surface p-5 transition-colors duration-200 hover:border-line-strong sm:p-6"
+                data-testid={`persona-${p.key}`}
+              >
+                <div className="flex items-center justify-between gap-3">
+                  <span className="label-mono">{p.who}</span>
+                  <span
+                    className={`inline-flex items-center rounded-full border px-2 py-0.5 font-mono text-[11px] font-semibold uppercase tracking-wider ${
+                      yes ? "border-yes/25 bg-yes/10 text-yes" : "border-no-mark/30 bg-no-mark/10 text-no"
+                    }`}
+                  >
+                    Protect with {p.side}
+                  </span>
+                </div>
+                <h3 className="mt-3 text-xl font-semibold tracking-tight text-white sm:text-2xl">{p.tag}</h3>
+                <p className="mt-1.5 text-sm leading-relaxed text-zinc-400">{p.risk}</p>
+                <div
+                  className={`mt-4 rounded-r-xl border-l-2 px-4 py-3 text-sm leading-relaxed text-zinc-300 [&_b]:font-semibold [&_b]:text-white ${
+                    yes ? "border-yes bg-yes/[0.06]" : "border-no-mark bg-no-mark/[0.06]"
+                  }`}
+                >
+                  {p.example}
+                </div>
+                <div className="mt-auto flex flex-wrap items-center gap-3 pt-5">
+                  <Link href={`/hedge?side=${p.key}`} className={BTN_PRIMARY}>
+                    {p.cta} →
+                  </Link>
+                  <a href="#markets" className="px-1 py-2 text-sm font-semibold text-zinc-400 transition-colors hover:text-white">
+                    See {p.side} prices
+                  </a>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
       <section className="space-y-6">
         <h2 className="text-2xl font-semibold tracking-tight text-white sm:text-3xl">How it works</h2>
         <ol className="grid gap-4 sm:grid-cols-3">
@@ -147,10 +240,13 @@ export default async function Home({ searchParams }: { searchParams: SP }) {
       <section id="markets" className="scroll-mt-24 space-y-6">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <h2 className="text-2xl font-semibold tracking-tight text-white sm:text-3xl">Open markets</h2>
+            <h2 className="text-2xl font-semibold tracking-tight text-white sm:text-3xl">Or trade the view</h2>
+            <p className="mt-2 max-w-2xl text-sm leading-relaxed text-zinc-400">
+              No position needed: if you think funding runs hot (or cools off), take YES or NO on the same markets.
+            </p>
             <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-zinc-400">
               <span>
-                {markets.length} market{markets.length === 1 ? "" : "s"} you can bet on · closing soonest first
+                {markets.length} open market{markets.length === 1 ? "" : "s"} · closing soonest first
               </span>
               {DATA_IS_MOCK ? <MockNote>mock data</MockNote> : <span className="font-mono text-xs text-zinc-500">· live from Solana devnet</span>}
               {all === null && <MockNote>chain unavailable, retry shortly</MockNote>}
@@ -169,10 +265,10 @@ export default async function Home({ searchParams }: { searchParams: SP }) {
           <div>
             <h2 className="text-2xl font-semibold tracking-tight text-white sm:text-3xl">Running now</h2>
             <p className="mt-2 max-w-3xl text-sm leading-relaxed text-zinc-400">
-              Betting is closed and the average is being counted, hour by hour. Open one to see who&apos;s winning. Results are posted
-              a few minutes after the end.{" "}
+              Trading is closed and Phoenix&apos;s hourly funding is being averaged, print by print. Open one to see the live average vs
+              the strike. Results settle a few minutes after the window ends.{" "}
               <Link href="/proofs" className="font-medium text-brand-400 hover:underline">
-                Past results and proofs →
+                Past settlements and proofs →
               </Link>
             </p>
           </div>

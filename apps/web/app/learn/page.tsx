@@ -7,7 +7,8 @@ import { FundingDemo } from "@/components/learn/FundingDemo";
 
 export const metadata: Metadata = {
   title: "How it works",
-  description: "Funding in 60 seconds: what it is, why it runs hot, what you bet on, and how every result is proven.",
+  description:
+    "Phoenix funding in 60 seconds: longs pay shorts every hour, why it hurts, how YES/NO markets hedge it, and how every settlement is proven.",
 };
 
 export default function LearnPage() {
@@ -17,75 +18,94 @@ export default function LearnPage() {
         <div aria-hidden className="dot-grid-purple mask-frame pointer-events-none absolute inset-0 opacity-60" />
         <div className="relative">
           <div className="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-brand-400">How it works · 60 seconds</div>
-          <h1 className="mt-3 text-4xl font-semibold leading-[1.1] tracking-tight text-white sm:text-5xl">Bet on whether traders pay more than normal.</h1>
+          <h1 className="mt-3 text-4xl font-semibold leading-[1.1] tracking-tight text-white sm:text-5xl">Funding insurance for Phoenix perps.</h1>
           <p className="mt-4 text-lg text-zinc-400">
-            Five short steps. No trading experience needed, and everything here uses play money.
+            Five short steps for anyone who pays or earns funding. Everything here runs on Solana devnet with play money.
           </p>
         </div>
       </header>
 
-      <Step n={1} title="Funding is a fee traders pay each other, every hour">
+      <Step n={1} title="Funding on Phoenix: hourly, longs pay shorts">
         <p>
-          On a <b>perp</b> (a “perpetual future”), traders bet on a price with no end date. Those betting the price goes up are{" "}
-          <b>longs</b>, those betting it goes down are <b>shorts</b>. To keep things balanced, the crowded side pays the other side a
-          small fee every hour. When everyone bets on the price going up, <b>longs pay shorts</b>. That fee is <b>funding</b>.
+          A <b>perp</b> (perpetual future) never expires, so it needs a mechanism to stay close to the spot price: <b>funding</b>. Every
+          hour on Phoenix, the crowded side pays the other. Usually that&apos;s the buyers, so <b>longs pay shorts</b>.
         </p>
         <PayFlow />
+        <p>
+          When the market is calm, Phoenix funding sits at its floor: <b>10.95% APR</b>, the <b>Phoenix baseline</b>. When longs pile
+          in, it <b>runs hot</b> above it. When shorts are crowded, it can dip below.
+        </p>
+        <div className="grid gap-6 rounded-2xl border border-line bg-surface p-5 sm:grid-cols-3">
+          <FundingGauge apr={0.08} label="SOL-PERP · example" compact sub="below the baseline" />
+          <FundingGauge apr={0.1095} label="SOL-PERP · example" compact sub="at the baseline" />
+          <FundingGauge apr={0.14} label="SOL-PERP · example" compact sub="running hot" />
+        </div>
         <Example>
-          You hold a $10,000 bet that SOL goes up. Funding is at the normal level, 10.95 %/yr: you pay about <b>$0.13 an hour</b>, or{" "}
-          <b>$3 a day</b>. If the market runs hot at 22 %/yr, that doubles to <b>$6 a day</b>.
+          <b>$10,000 long SOL-PERP</b> at the 10.95% baseline pays about <b>$0.13 an hour</b>, or <b>$3 a day</b>. If funding runs hot
+          at 22% APR, that doubles to <b>$6 a day</b>.
         </Example>
       </Step>
 
-      <Step n={2} title="Calm, normal, hot">
-        <p>
-          On Phoenix (an exchange on Solana), funding has a floor: when the market is calm it sits at <b>10.95 %/yr</b>. We call that
-          the <b>normal level</b>. When traders pile into longs, it <b>runs hot</b> and goes above. When more people bet on a fall, it
-          can drop below.
-        </p>
-        <div className="grid gap-6 rounded-2xl border border-line bg-surface p-5 sm:grid-cols-3">
-          <FundingGauge apr={0.08} label="Example" compact sub="below normal" />
-          <FundingGauge apr={0.1095} label="Example" compact sub="at the normal level" />
-          <FundingGauge apr={0.14} label="Example" compact sub="running hot" />
-        </div>
+      <Step n={2} title="Why it hurts">
+        <p>Funding is a cost or an income you don&apos;t control. It moves with the crowd, hour by hour.</p>
+        <ul className="grid gap-3 sm:grid-cols-2">
+          <MiniCard title="You pay it · long">
+            <b>$50,000 long SOL-PERP.</b> At the baseline: ~$15 a day. One day at 40% APR: ~$55. That&apos;s $40 gone even if SOL
+            didn&apos;t move.
+          </MiniCard>
+          <MiniCard title="You earn it · short / carry / basis">
+            <b>$100,000 carry</b> (long spot SOL, short SOL-PERP, price-neutral). At the baseline: ~$30 a day of income. If funding
+            drops to zero, so does your yield, while the position stays on.
+          </MiniCard>
+        </ul>
       </Step>
 
-      <Step n={3} title="You bet YES or NO on whether it runs hot">
+      <Step n={3} title="The hedge: YES and NO as funding insurance">
         <p>
-          Each market asks one question, like <i>“Will SOL traders pay more than the normal funding over these 24 hours?”</i> When
-          betting closes, the clock starts: every hourly payment is recorded, and at the end we take the average.
+          Each market is one line, like <b className="font-mono">SOL-PERP funding &gt; 10.95% APR · 24h</b>. At the end of the window,
+          we average Phoenix&apos;s hourly funding prints. <b className="text-yes">YES</b> pays <b>$1 a share</b> if the average is
+          above the strike, <b className="text-no">NO</b> pays $1 if it isn&apos;t. So YES pays exactly when longs overpay, and NO pays
+          exactly when carry underearns.
         </p>
         <FundingDemo />
         <Example>
-          Prices are the crowd&apos;s odds. If YES costs <b>40¢</b>, the crowd gives it a 40 % chance. Bet <b>$50 on YES</b> → you get{" "}
-          <b>125 shares</b> → <b>$125</b> if YES wins. Otherwise you lose $50.
+          <b>Long:</b> buy 25 YES at 40¢ on “SOL-PERP funding &gt; 10.95% APR · 24h” for <b>$10</b>. Funding runs hot → collect{" "}
+          <b>$25</b>, enough to cover a day at ~29% APR on $50,000. <br />
+          <b>Carry:</b> buy 27 NO at 15¢ on “SOL-PERP funding &gt; 10% APR · 24h” for about <b>$4</b>. Funding collapses → collect{" "}
+          <b>$27</b>, most of a day&apos;s income on $100,000. Prices are examples; the live ones are on each market.
         </Example>
-      </Step>
-
-      <Step n={4} title="Who needs this? Carry traders">
-        <p>
-          Some traders buy SOL and, at the same time, bet against it on the perp. Price moves cancel out, and they simply{" "}
-          <b>collect funding</b> every hour, like interest. Their risk: funding drops and the income dries up. A <b>NO</b> bet pays
-          exactly when funding is low, so it works like insurance on that income.
-        </p>
         <Link href="/hedge" className="inline-block text-sm font-semibold text-brand-400 hover:underline">
-          Size a hedge for your carry →
+          Size a hedge for my position →
         </Link>
       </Step>
 
-      <Step n={5} title="Results are automatic, and anyone can check them">
+      <Step n={4} title="Or trade the view">
+        <p>
+          No position? Same markets, same rules. The price is the market&apos;s odds: YES at <b>40¢</b> means a 40% chance funding
+          runs above the strike.
+        </p>
+        <Example>
+          Think SOL longs are about to pile in? Put <b>$50 on YES</b> at 40¢ → <b>125 shares</b> → <b>$125</b> if funding averages
+          above the strike. Otherwise you lose $50.
+        </Example>
+        <Link href="/#markets" className="inline-block text-sm font-semibold text-brand-400 hover:underline">
+          See the open markets →
+        </Link>
+      </Step>
+
+      <Step n={5} title="Settled from Phoenix, and anyone can check it">
         <ol className="grid gap-3 sm:grid-cols-3">
           <MiniCard title="Average">We take the hourly funding Phoenix publishes for those hours and average it. No one picks the number.</MiniCard>
-          <MiniCard title="Post">
+          <MiniCard title="Settle">
             The result goes on Solana together with a fingerprint of the exact numbers used, in the same transaction.
           </MiniCard>
           <MiniCard title="Check">Anyone can download those numbers, re-do the math and compare the fingerprint.</MiniCard>
         </ol>
         <p className="text-sm text-zinc-400">
-          If Phoenix publishes too few hours (under 80 %), the market can&apos;t prove funding ran hot, so it resolves NO.
+          If Phoenix publishes too few hours (under 80%), the market can&apos;t prove funding ran above the strike, so it settles NO.
         </p>
         <Link href="/proofs" className="inline-block text-sm font-semibold text-brand-400 hover:underline">
-          See every past result and its proof →
+          See every past settlement and its proof →
         </Link>
       </Step>
 
@@ -115,16 +135,16 @@ export default function LearnPage() {
 
       <div className="flex flex-wrap gap-3">
         <Link
-          href="/#markets"
+          href="/hedge"
           className="inline-flex h-11 items-center rounded-xl bg-brand-500 px-5 text-sm font-semibold text-white transition-colors duration-150 hover:bg-brand-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-400"
         >
-          See the markets
+          Check my funding
         </Link>
         <Link
-          href="/hedge"
+          href="/#markets"
           className="inline-flex h-11 items-center rounded-xl border border-line-strong px-5 text-sm font-semibold text-zinc-100 transition-colors duration-150 hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-400"
         >
-          Hedge my carry
+          See the markets
         </Link>
       </div>
     </div>
@@ -172,21 +192,21 @@ function PayFlow() {
           ↑
         </div>
         <div className="mt-2 font-semibold text-white">Longs</div>
-        <div className="text-xs text-zinc-500">bet the price goes up (the crowd)</div>
+        <div className="text-xs text-zinc-500">usually the crowded side</div>
       </div>
       <div className="flex-1">
         <div className="font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-brand-400">funding</div>
         <div className="relative my-2 h-0.5 bg-brand-500">
           <span className="absolute -right-1 -top-[7px] text-brand-500">▶</span>
         </div>
-        <div className="text-xs text-zinc-500">paid every hour</div>
+        <div className="text-xs text-zinc-500">settled every hour</div>
       </div>
       <div className="flex-1">
         <div className="mx-auto grid h-12 w-12 place-items-center rounded-full border border-line-strong bg-surface-2 text-xl font-bold text-white">
           ↓
         </div>
         <div className="mt-2 font-semibold text-white">Shorts</div>
-        <div className="text-xs text-zinc-500">bet the price goes down</div>
+        <div className="text-xs text-zinc-500">incl. carry / basis traders</div>
       </div>
     </div>
   );

@@ -18,10 +18,10 @@ const WalletMultiButton = dynamic(() => import("@solana/wallet-adapter-react-ui"
 
 const NAV = [
   { href: "/", label: "Markets" },
-  { href: "/portfolio", label: "My bets" },
+  { href: "/hedge", label: "My funding" },
+  { href: "/portfolio", label: "My positions" },
   { href: "/leaderboard", label: "Leaderboard" },
   { href: "/learn", label: "How it works" },
-  { href: "/hedge", label: "Hedge my carry" },
   { href: "/proofs", label: "Proofs" },
 ];
 
@@ -133,7 +133,7 @@ function Account() {
               Practice account, saved in this browser. Play money only: nothing real at stake.
             </div>
             <Link href="/portfolio" onClick={(e) => e.currentTarget.closest("details")?.removeAttribute("open")} className="block font-medium text-white hover:underline">
-              My bets →
+              My positions →
             </Link>
             {low && (
               <button

@@ -1,15 +1,15 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import type { MarketView } from "@/lib/data";
-import { aprPct, inWords, strikeLine, windowWords } from "@/lib/format";
+import { apr, inWords, strikeLine, windowWords } from "@/lib/format";
 import { LocalTime } from "./LocalTime";
 
 /**
  * "Who's winning right now" banner for a market page.
  *  open     : trading closes in 3 h, the 24-hour average starts then (+ where funding is right now)
- *  window   : Right now YES is winning: 11.02 %/yr vs the 10.95 % normal level · 7 h left
+ *  window   : Right now YES is winning: 11.02% APR vs the 10.95% Phoenix baseline · 7 h left
  *  waiting  : window over, result being posted
- *  resolved : Result: NO, funding averaged 10.84 %/yr + link to the proof
+ *  resolved : Result: NO, funding averaged 10.84% APR + link to the proof
  */
 export function LiveBanner({
   m,
@@ -37,11 +37,11 @@ export function LiveBanner({
     return (
       <Box tone={yes ? "yes" : "no"} testId="live-banner" hero>
         <div className="text-4xl font-semibold tracking-tight text-white sm:text-6xl">
-          Result: <span className={yes ? "text-yes" : "text-no"}>{yes ? "YES" : "NO"}</span>
+          Settled <span className={yes ? "text-yes" : "text-no"}>{yes ? "YES" : "NO"}</span>
           <span className="mt-3 block text-lg font-normal tracking-normal text-zinc-300 sm:text-xl">
             {r.outcome === "INVALID"
               ? "— not enough funding data was published (under 80 % of the hours), so NO by rule"
-              : `— funding averaged ${aprPct(r.twapApr)}`}
+              : `— funding averaged ${apr(r.twapApr)}`}
           </span>
         </div>
         <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-3 text-sm text-zinc-400">
@@ -71,7 +71,7 @@ export function LiveBanner({
           {lead && currentApr !== null && (
             <>
               {" "}
-              If funding stayed where it is right now (<span className="num text-zinc-200">{aprPct(currentApr)}</span>),{" "}
+              If funding stayed where it is right now (<span className="num text-zinc-200">{apr(currentApr)}</span>),{" "}
               <b className={lead === "YES" ? "text-yes" : "text-no"}>{lead}</b> would win.
             </>
           )}
@@ -96,7 +96,7 @@ export function LiveBanner({
       <Box tone={lead === "YES" ? "yes" : "no"} testId="live-banner" live>
         <div className="text-xl font-semibold tracking-tight text-white sm:text-3xl">
           Right now <span className={lead === "YES" ? "text-yes" : "text-no"}>{lead}</span> is winning:{" "}
-          <span className="num">{aprPct(runningAvg)}</span> vs {line} · <span className="num">{left}</span> left
+          <span className="num">{apr(runningAvg)}</span> vs {line} · <span className="num">{left}</span> left
         </div>
         <div className="mt-2 text-sm text-zinc-400">
           Average of the {hoursSettled} hourly payment{hoursSettled === 1 ? "" : "s"} so far. It can still change until{" "}
@@ -112,7 +112,7 @@ export function LiveBanner({
       <div className="mt-2 text-sm text-zinc-400">
         {runningAvg !== null && (
           <>
-            Funding averaged about <span className="num text-zinc-200">{aprPct(runningAvg)}</span> ({runningAvg > s.strikeApr ? "YES" : "NO"} so far).{" "}
+            Funding averaged about <span className="num text-zinc-200">{apr(runningAvg)}</span> ({runningAvg > s.strikeApr ? "YES" : "NO"} so far).{" "}
           </>
         )}
         Results go on-chain a few minutes after the end, with a public proof.

@@ -2,11 +2,11 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import type { LatestRate } from "@/lib/data";
 import { ASSETS } from "@/lib/constants";
-import { aprPct, fundingLevel, NORMAL_APR, NORMAL_BAND, strikeYr, type FundingLevel } from "@/lib/format";
+import { apr as aprText, fundingLevel, NORMAL_APR, NORMAL_BAND, perp, strikeApr, type FundingLevel } from "@/lib/format";
 
-// Three equal zones, each with its own scale, so the narrow "normal" band (Phoenix's floor) stays readable.
-const CALM_MIN = 0; // funding at or below 0 %/yr pins the needle to the left end
-const HOT_MAX = 0.15; // 15 %/yr and above pins it to the right end
+// Three equal zones, each with its own scale, so the narrow baseline band (Phoenix's floor) stays readable.
+const CALM_MIN = 0; // funding at or below 0% APR pins the needle to the left end
+const HOT_MAX = 0.15; // 15% APR and above pins it to the right end
 
 function position(apr: number): number {
   const [lo, hi] = NORMAL_BAND;
@@ -16,7 +16,7 @@ function position(apr: number): number {
   return 2 / 3 + clamp((apr - hi) / (HOT_MAX - hi)) / 3;
 }
 
-// Diverging scale: calm (cool) / normal (neutral gray) / hot (warm). Color lives on marks (dot, zone);
+// Diverging scale: calm (cool) / baseline (neutral gray) / hot (warm). Color lives on marks (dot, zone);
 // words and numbers stay in text inks, so the level is never color-alone.
 export const LEVEL: Record<FundingLevel, { word: string; tone: string; dot: string; zone: string; line: string }> = {
   calm: {
@@ -24,27 +24,27 @@ export const LEVEL: Record<FundingLevel, { word: string; tone: string; dot: stri
     tone: "text-zinc-100",
     dot: "bg-calm",
     zone: "bg-calm",
-    line: "below the normal level: fewer traders betting on a rise",
+    line: "below the baseline: longs pay less, shorts and carry earn less",
   },
   normal: {
-    word: "Normal",
+    word: "Baseline",
     tone: "text-zinc-100",
     dot: "bg-normal",
     zone: "bg-normal",
-    line: `at the normal level (${strikeYr(NORMAL_APR)}): a quiet market`,
+    line: `at the Phoenix baseline (${strikeApr(NORMAL_APR)}): longs pay shorts the base rate`,
   },
   hot: {
     word: "Hot",
     tone: "text-zinc-100",
     dot: "bg-hot",
     zone: "bg-hot",
-    line: "above normal: lots of traders betting on a rise",
+    line: "above the baseline: longs are crowded and paying up",
   },
 };
 
 const ZONES: FundingLevel[] = ["calm", "normal", "hot"];
 
-/** Calm / normal / hot gauge for one funding value (annualized fraction). Server-safe, no hooks. */
+/** Calm / baseline / hot gauge for one funding value (annualized fraction). Server-safe, no hooks. */
 export function FundingGauge({
   apr,
   label,
@@ -52,7 +52,7 @@ export function FundingGauge({
   compact = false,
 }: {
   apr: number | null;
-  /** e.g. "SOL" */
+  /** e.g. "SOL-PERP" */
   label?: ReactNode;
   sub?: ReactNode;
   compact?: boolean;
@@ -76,13 +76,13 @@ export function FundingGauge({
         </div>
         {apr !== null &&
           (compact ? (
-            <span className="num font-mono text-xs text-zinc-400" title="funding right now, as a yearly rate">
-              {aprPct(apr)}
+            <span className="num font-mono text-xs text-zinc-400" title="funding right now, annualized (APR); positive = longs pay shorts">
+              {aprText(apr)}
             </span>
           ) : (
-            <span className="num shrink-0 text-right" title="funding right now, as a yearly rate">
-              <span className="text-3xl font-semibold tracking-tight text-white sm:text-4xl">{(apr * 100).toFixed(2)}</span>
-              <span className="ml-1 font-mono text-xs text-zinc-500">%/yr</span>
+            <span className="num shrink-0 text-right" title="funding right now, annualized (APR); positive = longs pay shorts">
+              <span className="text-3xl font-semibold tracking-tight text-white sm:text-4xl">{(apr * 100).toFixed(2)}%</span>
+              <span className="ml-1 font-mono text-xs text-zinc-500">APR</span>
             </span>
           ))}
       </div>
@@ -92,7 +92,7 @@ export function FundingGauge({
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={x ?? undefined}
-        aria-label={L ? `Funding is ${L.word.toLowerCase()}` : "No funding data"}
+        aria-label={L ? `Funding level: ${L.word.toLowerCase()}` : "No funding data"}
       >
         <div className="flex h-1.5 gap-0.5 overflow-hidden rounded-full">
           {ZONES.map((z) => (
@@ -110,7 +110,7 @@ export function FundingGauge({
       {!compact && (
         <div className="mt-1.5 flex justify-between font-mono text-[10px] uppercase tracking-wider text-zinc-500">
           <span>calm</span>
-          <span>normal</span>
+          <span>baseline</span>
           <span>hot</span>
         </div>
       )}
@@ -119,22 +119,23 @@ export function FundingGauge({
   );
 }
 
-/** Hero card: calm / normal / hot for each asset on Phoenix (the venue markets settle on). */
+/** Hero card: live Phoenix funding per perp (the venue markets settle on), perps-native labels. */
 export function FundingNow({ rates, details, stats }: { rates: LatestRate[]; details?: ReactNode; stats?: ReactNode }) {
   const phoenix = (a: string) => rates.find((r) => r.venue === "phoenix" && r.asset === a) ?? null;
   return (
     <div className="rounded-2xl border border-line-strong bg-surface/95 p-5 shadow-2xl shadow-black/60 sm:p-6" data-testid="funding-now">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="font-mono text-xs font-medium uppercase tracking-[0.12em] text-zinc-300">Funding right now</h2>
+        <h2 className="font-mono text-xs font-medium uppercase tracking-[0.12em] text-zinc-300">Phoenix funding · now</h2>
         <span className="pill-live">
           <span aria-hidden className="h-1.5 w-1.5 animate-pulse rounded-full bg-mint motion-reduce:animate-none" />
           Live
         </span>
       </div>
       <p className="mt-3 text-sm leading-relaxed text-zinc-400">
-        Funding = the fee traders betting on a rise (longs) pay those betting on a fall (shorts), every hour.
+        Positive APR = <span className="font-medium text-zinc-200">longs pay shorts</span>, settled every hour. Baseline:{" "}
+        <span className="num font-mono text-zinc-200">{strikeApr(NORMAL_APR)}</span>.
       </p>
-      <div className="mt-1 font-mono text-[11px] text-zinc-500">Phoenix · updated every minute</div>
+      <div className="mt-1 font-mono text-[11px] text-zinc-500">Phoenix public API · refreshed every minute</div>
       <div className="mt-4 divide-y divide-line">
         {ASSETS.map((a) => {
           const r = phoenix(a);
@@ -146,8 +147,8 @@ export function FundingNow({ rates, details, stats }: { rates: LatestRate[]; det
             >
               <FundingGauge
                 apr={r?.apr ?? null}
-                label={a}
-                sub={r ? `${LEVEL[fundingLevel(r.apr)].line} · last 24 h: ${aprPct(r.avg24hApr)}` : "no data right now"}
+                label={perp(a)}
+                sub={r ? `${LEVEL[fundingLevel(r.apr)].line} · 24h avg ${aprText(r.avg24hApr)}` : "no data right now"}
               />
             </Link>
           );

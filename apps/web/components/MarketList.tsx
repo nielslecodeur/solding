@@ -1,13 +1,13 @@
 import Link from "next/link";
 import type { MarketView } from "@/lib/data";
-import { compactUsd, inWords, plainQuestion, prob, technicalTitle } from "@/lib/format";
+import { compactUsd, inWords, plainShort, prob, SIDE_HEDGE, technicalTitle, tickerTag, tickerTitle } from "@/lib/format";
 import { LocalTime } from "./LocalTime";
 
 export function MarketList({ markets, now }: { markets: MarketView[]; now: number }) {
   if (!markets.length)
     return (
       <div className="rounded-2xl border border-dashed border-line-strong px-6 py-12 text-center text-sm leading-relaxed text-zinc-400">
-        No open market matches this filter. New markets are listed ahead of time: 24-hour ones a day before, 6-hour ones 6 hours before.
+        No open market matches this filter. New windows are listed ahead of time: 24h ones a day before, 6h ones 6 hours before.
       </div>
     );
   return (
@@ -35,8 +35,9 @@ function MarketCard({ m, now }: { m: MarketView; now: number }) {
       data-testid="market-card"
     >
       <div className="flex items-center justify-between gap-2">
-        <span className="truncate font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-zinc-400">
-          {s.asset} · {m.windowHours}-hour average
+        <span className="flex min-w-0 items-center gap-1.5 truncate font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-zinc-400" title="Perp · venue whose funding settles it · averaging window">
+          <span aria-hidden className="h-1.5 w-1.5 shrink-0 rounded-full bg-orange-500" />
+          <span className="truncate">{tickerTag(s)}</span>
         </span>
         {open ? (
           <span className="num inline-flex shrink-0 items-center gap-1.5 rounded-full bg-mint/10 px-2 py-0.5 font-mono text-[11px] font-medium text-mint">
@@ -55,8 +56,9 @@ function MarketCard({ m, now }: { m: MarketView; now: number }) {
         className="mt-3 text-lg font-semibold leading-snug tracking-tight text-white hover:underline hover:decoration-zinc-500 hover:underline-offset-4 focus-visible:outline-2 focus-visible:outline-brand-400"
         title={technicalTitle(s)}
       >
-        {plainQuestion(s)}
+        {tickerTitle(s, false)}
       </Link>
+      <p className="mt-1 text-sm leading-snug text-zinc-400">{plainShort(s)}</p>
       <div className="mt-1.5 font-mono text-[11px] text-zinc-500">
         <LocalTime ts={s.windowStart} /> → <LocalTime ts={s.windowEnd} />
       </div>
@@ -67,10 +69,12 @@ function MarketCard({ m, now }: { m: MarketView; now: number }) {
             <Link href={`${href}?side=YES#trade`} className={`${TILE} border-yes/20 bg-yes/[0.07] hover:border-yes/40 hover:bg-yes/15`}>
               <div className="font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-yes">Yes</div>
               <div className="num mt-0.5 text-3xl font-semibold tracking-tight text-yes">{yes}%</div>
+              <div className="mt-1 text-[11px] leading-tight text-zinc-400">{SIDE_HEDGE.yes}</div>
             </Link>
             <Link href={`${href}?side=NO#trade`} className={`${TILE} border-no-mark/25 bg-no-mark/[0.07] hover:border-no-mark/50 hover:bg-no-mark/15`}>
               <div className="font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-no">No</div>
               <div className="num mt-0.5 text-3xl font-semibold tracking-tight text-no">{100 - yes}%</div>
+              <div className="mt-1 text-[11px] leading-tight text-zinc-400">{SIDE_HEDGE.no}</div>
             </Link>
           </div>
         ) : (
@@ -84,11 +88,11 @@ function MarketCard({ m, now }: { m: MarketView; now: number }) {
               {m.yesPrice > 0 && <div className="h-full rounded-full bg-yes-mark" style={{ width: `${m.yesPrice * 100}%` }} />}
               {m.yesPrice < 1 && <div className="h-full flex-1 rounded-full bg-no-mark" />}
             </div>
-            <div className="mt-2 text-[11px] text-zinc-500">last prices · trading closed · see who&apos;s winning →</div>
+            <div className="mt-2 text-[11px] text-zinc-500">last prices · window running · see the live average →</div>
           </Link>
         )}
         <div className="num mt-3 border-t border-line pt-3 font-mono text-[11px] text-zinc-500">
-          {compactUsd(m.volumeUsdc)} traded{m.trades > 0 && ` · ${m.trades} trade${m.trades === 1 ? "" : "s"}`} · % = the crowd&apos;s odds
+          {compactUsd(m.volumeUsdc)} traded{m.trades > 0 && ` · ${m.trades} trade${m.trades === 1 ? "" : "s"}`} · % = ¢ per $1 payout (the odds)
         </div>
       </div>
     </div>

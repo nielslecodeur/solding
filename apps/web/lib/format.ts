@@ -37,70 +37,112 @@ export function utc(ts: number, withZone = true): string {
 
 export const shortHash = (h: string, n = 6) => (h.length > 2 * n + 1 ? `${h.slice(0, n)}…${h.slice(-n)}` : h);
 
-/** Compact plain title: "SOL funding above normal · 24h", "SOL funding stays normal · 6h". Exact rule: ruleText(). */
-export const marketTitle = (s: FundingMarketSpec) => {
-  const h = `${Math.round((s.windowEnd - s.windowStart) / 3600)}h`;
-  const what = Math.abs(s.strikeApr - 0.1095) < 1e-9 ? "above normal" : Math.abs(s.strikeApr - 0.1) < 1e-9 ? "stays normal" : `above ${strikeYr(s.strikeApr)}`;
-  return `${s.asset} funding ${what} · ${h}`;
-};
+/** Page/meta title, in the trader's language: "SOL-PERP funding > 10.95% APR · 24h". Same as tickerTitle(). */
+export const marketTitle = (s: FundingMarketSpec) => tickerTitle(s);
 
 /** Strike as a percent with up to 2 decimals: 0.1 -> "10%", 0.1095 -> "10.95%". */
 export const strikePct = (k: number) => `${+(k * 100).toFixed(2)}%`;
 
 // ---------------------------------------------------------------------------------------------------------------
-// Plain-language helpers (docs/UX_COPY.md). Headlines use words; the exact rule stays one click away (ruleText).
+// Copy helpers (docs/UX_COPY.md). Perps-native first ("SOL-PERP funding > 10.95% APR"), plain gloss second.
+// The exact rule stays one click away (ruleText).
 // ---------------------------------------------------------------------------------------------------------------
 
-/** Phoenix's funding floor: where funding sits when the market is calm. UI name: "the normal level". */
+/** Phoenix's funding floor: where funding sits when the market is calm. UI name: "the Phoenix baseline". */
 export const NORMAL_APR = 0.1095;
+/** Alias with the UI name. */
+export const BASELINE_APR = NORMAL_APR;
 
 const near = (a: number, b: number) => Math.abs(a - b) < 1e-9;
 
-/** Funding as a yearly rate for small print: 0.1102 -> "11.02 %/yr". */
+/** True for the 10.95 % strike (the Phoenix baseline). Prefer this over comparing strikeName() strings. */
+export const isBaseline = (k: number) => near(k, NORMAL_APR);
+
+/** Perp ticker: "SOL" -> "SOL-PERP". */
+export const perp = (asset: string) => `${asset}-PERP`;
+
+/** Window length in hours: 24, 6. */
+export const windowHours = (s: FundingMarketSpec) => Math.round((s.windowEnd - s.windowStart) / 3600);
+
+/** Perps-native rate: 0.1102 -> "11.02% APR". */
+export const apr = (x: number, digits = 2) => `${(x * 100).toFixed(digits)}% APR`;
+
+/** Strike, perps-native: 0.1095 -> "10.95% APR", 0.1 -> "10% APR". */
+export const strikeApr = (k: number) => `${strikePct(k)} APR`;
+
+/** Funding as a yearly rate for small print: 0.1102 -> "11.02 %/yr". (Legacy; new copy uses apr().) */
 export const aprPct = (x: number, digits = 2) => `${(x * 100).toFixed(digits)} %/yr`;
 
-/** Strike as a yearly rate for copy: 0.1095 -> "10.95 %/yr", 0.1 -> "10 %/yr". */
+/** Strike as a yearly rate for copy: 0.1095 -> "10.95 %/yr", 0.1 -> "10 %/yr". (Legacy; new copy uses strikeApr().) */
 export const strikeYr = (k: number) => `${+(k * 100).toFixed(2)} %/yr`;
 
-/** Plain name of a strike: "the normal level", "just below normal", or null for any other strike. */
+/**
+ * Primary market label, in the trader's language:
+ *   "SOL-PERP funding > 10.95% APR · 24h"   (withWindow = false: "SOL-PERP funding > 10.95% APR")
+ * The venue (Phoenix) is shown next to it, not inside it.
+ */
+export function tickerTitle(s: FundingMarketSpec, withWindow = true): string {
+  return `${perp(s.asset)} funding > ${strikeApr(s.strikeApr)}${withWindow ? ` · ${windowHours(s)}h` : ""}`;
+}
+
+/** Ticker header for cards: "SOL-PERP · PHOENIX · 24H". */
+export const tickerTag = (s: FundingMarketSpec) => `${perp(s.asset)} · ${VENUE_LABEL[s.venue]} · ${windowHours(s)}h`.toUpperCase();
+
+/** Plain name of a strike: "the Phoenix baseline", "just under the baseline", or null for any other strike. */
 export function strikeName(k: number): string | null {
-  if (near(k, NORMAL_APR)) return "the normal level";
-  if (near(k, 0.1)) return "just below normal";
+  if (near(k, NORMAL_APR)) return "the Phoenix baseline";
+  if (near(k, 0.1)) return "just under the baseline";
   return null;
 }
 
-/** "the 10.95 % normal level" / "the 10 % line (just below normal)" / "the 12 % line". */
+/** "the 10.95% Phoenix baseline" / "the 10% line (just under the baseline)" / "the 12% line". */
 export function strikeLine(k: number): string {
-  if (near(k, NORMAL_APR)) return `the ${+(k * 100).toFixed(2)} % normal level`;
-  if (near(k, 0.1)) return `the ${+(k * 100).toFixed(2)} % line (just below normal)`;
-  return `the ${+(k * 100).toFixed(2)} % line`;
+  if (near(k, NORMAL_APR)) return `the ${strikePct(k)} Phoenix baseline`;
+  if (near(k, 0.1)) return `the ${strikePct(k)} line (just under the baseline)`;
+  return `the ${strikePct(k)} line`;
 }
 
 /** "24 hours" / "6 hours". */
 export const windowWords = (s: FundingMarketSpec) => {
-  const h = Math.round((s.windowEnd - s.windowStart) / 3600);
+  const h = windowHours(s);
   return `${h} hour${h === 1 ? "" : "s"}`;
 };
 
 /**
- * Plain question, no jargon and no clock time (times are rendered separately, in the user's local time):
- *   10.95 %: "Will SOL traders pay more than the normal funding over these 24 hours?"
- *   10 %   : "Will SOL funding stay at its normal level over these 6 hours?"
- *   other  : "Will SOL funding average above 12 %/yr over these 24 hours?"
+ * Short plain subtitle under the ticker title (no asset, no window: the ticker carries them):
+ *   10.95 %: "Will longs pay more than the 10.95% baseline?"
+ *   10 %   : "Will funding hold above 10% APR, just under the baseline?"
+ *   other  : "Will funding average above 12% APR?"
+ */
+export function plainShort(s: FundingMarketSpec): string {
+  if (near(s.strikeApr, NORMAL_APR)) return `Will longs pay more than the ${strikePct(s.strikeApr)} baseline?`;
+  if (near(s.strikeApr, 0.1)) return `Will funding hold above ${strikeApr(s.strikeApr)}, just under the baseline?`;
+  return `Will funding average above ${strikeApr(s.strikeApr)}?`;
+}
+
+/**
+ * Full plain question, standalone (share cards, page titles), no clock time (times are rendered separately):
+ *   10.95 %: "Will SOL-PERP longs pay more than the 10.95% Phoenix baseline over these 24 hours?"
+ *   10 %   : "Will SOL-PERP funding hold above 10% APR (just under the baseline) over these 6 hours?"
+ *   other  : "Will SOL-PERP funding average above 12% APR over these 24 hours?"
  */
 export function plainQuestion(s: FundingMarketSpec): string {
   const w = windowWords(s);
-  if (near(s.strikeApr, NORMAL_APR)) return `Will ${s.asset} traders pay more than the normal funding over these ${w}?`;
-  if (near(s.strikeApr, 0.1)) return `Will ${s.asset} funding stay at its normal level over these ${w}?`;
-  return `Will ${s.asset} funding average above ${strikeYr(s.strikeApr)} over these ${w}?`;
+  const p = perp(s.asset);
+  if (near(s.strikeApr, NORMAL_APR)) return `Will ${p} longs pay more than the ${strikePct(s.strikeApr)} Phoenix baseline over these ${w}?`;
+  if (near(s.strikeApr, 0.1)) return `Will ${p} funding hold above ${strikeApr(s.strikeApr)} (just under the baseline) over these ${w}?`;
+  return `Will ${p} funding average above ${strikeApr(s.strikeApr)} over these ${w}?`;
 }
+
+/** What each side protects, for YES/NO tiles and buttons. YES pays when funding runs high (longs' pain), NO when it doesn't. */
+export const SIDE_HEDGE = { yes: "hedges longs", no: "hedges shorts & carry" } as const;
 
 /** One line under the question: what YES and NO mean, in words. */
 export function plainYesNo(s: FundingMarketSpec): { yes: string; no: string } {
-  const k = strikeYr(s.strikeApr);
+  const k = strikeApr(s.strikeApr);
   if (near(s.strikeApr, 0.1))
-    return { yes: `YES if the average stays above ${k} (normal is 10.95 %)`, no: `NO if funding dips and averages ${k} or less` };
-  return { yes: `YES if the ${Math.round((s.windowEnd - s.windowStart) / 3600)}-hour average is above ${k}`, no: `NO if it averages ${k} or less` };
+    return { yes: `YES if the average stays above ${k} (baseline: 10.95% APR)`, no: `NO if funding dips and averages ${k} or less` };
+  return { yes: `YES if the ${windowHours(s)}-hour average is above ${k}`, no: `NO if it averages ${k} or less` };
 }
 
 /** Exact technical rule (for the collapsed "Details / exact rule" block). Never shown as a headline. */
@@ -108,9 +150,9 @@ export function ruleText(s: FundingMarketSpec): string {
   return `YES if the time-weighted average (TWAP) of ${VENUE_LABEL[s.venue]} ${s.asset}-PERP settled hourly funding, annualized (hourly rate × 8,760), over [${utc(s.windowStart)}, ${utc(s.windowEnd)}) is strictly greater than ${strikePct(s.strikeApr)} APR. Otherwise NO. Under 80 % of hourly prints available: NO.`;
 }
 
-/** Old compact technical title, kept for the Details block: "SOL funding on Phoenix > 10.95% APR · 24h TWAP". */
+/** Exact compact title for tooltips / Details: "SOL-PERP funding on Phoenix > 10.95% APR · 24h TWAP". */
 export const technicalTitle = (s: FundingMarketSpec) =>
-  `${s.asset} funding on ${VENUE_LABEL[s.venue]} > ${strikePct(s.strikeApr)} APR · ${Math.round((s.windowEnd - s.windowStart) / 3600)}h TWAP`;
+  `${perp(s.asset)} funding on ${VENUE_LABEL[s.venue]} > ${strikePct(s.strikeApr)} APR · ${windowHours(s)}h TWAP`;
 
 /** Time span in words: "2 days 3 h", "7 h", "3 h 20 min", "45 min", "less than a minute". */
 export function inWords(sec: number): string {
@@ -125,7 +167,7 @@ export function inWords(sec: number): string {
   return "less than a minute";
 }
 
-/** Funding mood for headlines and the gauge. calm = below normal, normal = at Phoenix's floor (10.90–11.00 %), hot = above. */
+/** Funding mood for the gauge. calm = below the baseline, normal = at the Phoenix baseline (10.90–11.00 %), hot = above. */
 export type FundingLevel = "calm" | "normal" | "hot";
 export const NORMAL_BAND: [number, number] = [0.109, 0.11];
 export function fundingLevel(apr: number): FundingLevel {

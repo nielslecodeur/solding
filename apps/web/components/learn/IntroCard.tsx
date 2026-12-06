@@ -40,8 +40,8 @@ export function IntroCard() {
       <div className="min-w-0 flex-1 text-sm">
         <div className="font-semibold text-white">New here? Solding in one sentence:</div>
         <p className="mt-1 leading-relaxed text-zinc-300 [&_b]:font-semibold [&_b]:text-white">
-          Traders on Solana pay each other a small hourly fee called <b>funding</b>. You bet YES or NO on whether it runs hotter than
-          normal. Play money, nothing to install.
+          On Phoenix perps, <b>longs pay shorts funding every hour</b> (the fee that keeps a perp on price). Solding lets you lock the
+          next 6 or 24 hours of it with one YES or NO. Play money, nothing to install.
         </p>
       </div>
       <Link href="/learn" onClick={close} className="inline-flex h-10 shrink-0 items-center justify-center rounded-xl bg-brand-500 px-4 text-sm font-semibold text-white transition-colors hover:bg-brand-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-400">

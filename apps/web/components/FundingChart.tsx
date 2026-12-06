@@ -18,7 +18,7 @@ interface Props {
   /** TWAP of the in-window settled samples (final if resolved, running otherwise). */
   twapApr: number | null;
   twapLabel: string;
-  /** Word in front of the strike line ("normal", "line"). Default "line". */
+  /** Word in front of the strike line ("baseline", "line"). Default "line". */
   strikeLabel?: string;
 }
 
@@ -160,7 +160,7 @@ export function FundingChart({ points, strikeApr, windowStart, windowEnd, now, t
         {/* strike (the line to beat): dashed reference, direct label at the right edge */}
         <line x1={M.left} x2={M.left + iw} y1={strikeY} y2={strikeY} className="stroke-zinc-300" strokeWidth={1.5} strokeDasharray="6 4" />
         <text x={M.left + iw + 8} y={strikeY + 4} className="num fill-zinc-300 font-mono text-[11px] font-medium">
-          {strikeLabel} {strikePct(strikeApr)}
+          {strikePct(strikeApr)}
         </text>
 
         {/* funding line (2px, round joins) */}
@@ -216,7 +216,7 @@ export function FundingChart({ points, strikeApr, windowStart, windowEnd, now, t
           <TipRow keyClass="bg-brand-400" value={`${pct(hp.apr, 2)}/yr`} label={hp.kind === "predicted" ? "this hour, estimate" : "paid"} strong />
           <div className="num pl-4 text-[11px] text-zinc-500">{((hp.apr / 8760) * 100).toFixed(5)}% that hour</div>
           {inWindow && twapApr !== null && <TipRow keyClass="bg-mint-mark" value={pct(twapApr)} label={twapLabel} />}
-          <TipRow dashed value={strikePct(strikeApr)} label={strikeLabel === "normal" ? "normal level" : "line to beat"} />
+          <TipRow dashed value={strikePct(strikeApr)} label={strikeLabel === "baseline" ? "Phoenix baseline" : "line to beat"} />
         </div>
       )}
     </div>
