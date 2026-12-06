@@ -481,7 +481,21 @@
         "basis": "30d Phoenix history: 163/714 rolling 6h windows > strike (22.8 %), shrunk 0.8 toward 50 %"
       },
       "createdAt": 1796560633,
-      "createTx": "p9ZmZAYVd28Jr4R1mSqyBCxPCqQhWPzK8TQk85myndp4uTD1eP36CFksusT1cJfbRkSEUbyeKEvCfxeBvikRF4M"
+      "createTx": "p9ZmZAYVd28Jr4R1mSqyBCxPCqQhWPzK8TQk85myndp4uTD1eP36CFksusT1cJfbRkSEUbyeKEvCfxeBvikRF4M",
+      "txs": [
+        {
+          "step": "claim_lp_residuals",
+          "sig": "5Qwwjt8iQZ6ipJ4mdKd3MmqXS8SwxpYTjjEttPLZLRAay766xyUG3kmk1C4THi4T77vAD9UGt9DFsWdDndKYEce2",
+          "at": 1796580518
+        },
+        {
+          "step": "redeem_pair",
+          "sig": "2acBxnNztj2CCBhjje3pw1m6gvVH6v3SyMbHyoxWGt7ivtWD76qLEFVSRQNcPTMZoM9RQcKtQBYFVRHwFEhE7AbA",
+          "at": 1796580519,
+          "amount": 299.999999
+        }
+      ],
+      "recycledAt": 1796580519
     },
     "BTC-phoenix-gt10-20261207T1700Z-24h": {
       "id": "BTC-phoenix-gt10-20261207T1700Z-24h",
@@ -632,6 +646,31 @@
       },
       "createdAt": 1796576963,
       "createTx": "2JUjRgNRym2eAE4FwvV1FXGhULB6idvJvhJLmjM16viBRrw3gCeZwroV6XCMzjAVQ5uL4w5Q1k9nNpo3bSRhBvhp"
+    },
+    "SOL-phoenix-gt10.95-20261207T0000Z-6h": {
+      "id": "SOL-phoenix-gt10.95-20261207T0000Z-6h",
+      "series": "6h",
+      "spec": {
+        "id": "SOL-phoenix-gt10.95-20261207T0000Z-6h",
+        "venue": "phoenix",
+        "asset": "SOL",
+        "strikeApr": 0.1095,
+        "windowStart": 1796601600,
+        "windowEnd": 1796623200,
+        "question": "Phoenix SOL funding >10.95% APR? 6h TWAP from Dec 7 00:00 UTC"
+      },
+      "endTs": 1796601600,
+      "marketId": 177337557118293,
+      "address": "6Tvw7kb3ZfFY17hFTdhz28CFz9TmqBehGGvR7pa9edG7",
+      "appUrl": "https://pm-amm-devnet.vercel.app/market/177337557118293",
+      "seed": {
+        "usdc": 300,
+        "priceBps": 2800,
+        "pEmp": 0.2283,
+        "basis": "30d Phoenix history: 163/714 rolling 6h windows > strike (22.8 %), shrunk 0.8 toward 50 %"
+      },
+      "createdAt": 1796580520,
+      "createTx": "4iXiW9VVPNHuFYZna7EaHyfTQhhoqf7LVnYPWq6ZUFHUQ6jsomfSgJbxNJEjHeA8rAW9dL79dZ3LCrzvDnSbG1av"
     }
   }
 }
