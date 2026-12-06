@@ -16,26 +16,33 @@ function position(apr: number): number {
   return 2 / 3 + clamp((apr - hi) / (HOT_MAX - hi)) / 3;
 }
 
-export const LEVEL: Record<FundingLevel, { word: string; tone: string; dot: string; line: string }> = {
+// Diverging scale: calm (cool) / normal (neutral gray) / hot (warm). Color lives on marks (dot, zone);
+// words and numbers stay in text inks, so the level is never color-alone.
+export const LEVEL: Record<FundingLevel, { word: string; tone: string; dot: string; zone: string; line: string }> = {
   calm: {
     word: "Calm",
-    tone: "text-sky-700 dark:text-sky-300",
-    dot: "bg-sky-500",
+    tone: "text-zinc-100",
+    dot: "bg-calm",
+    zone: "bg-calm",
     line: "below the normal level: fewer traders betting on a rise",
   },
   normal: {
     word: "Normal",
-    tone: "text-zinc-700 dark:text-zinc-200",
-    dot: "bg-zinc-400",
+    tone: "text-zinc-100",
+    dot: "bg-normal",
+    zone: "bg-normal",
     line: `at the normal level (${strikeYr(NORMAL_APR)}): a quiet market`,
   },
   hot: {
     word: "Hot",
-    tone: "text-orange-700 dark:text-orange-300",
-    dot: "bg-orange-500",
+    tone: "text-zinc-100",
+    dot: "bg-hot",
+    zone: "bg-hot",
     line: "above normal: lots of traders betting on a rise",
   },
 };
+
+const ZONES: FundingLevel[] = ["calm", "normal", "hot"];
 
 /** Calm / normal / hot gauge for one funding value (annualized fraction). Server-safe, no hooks. */
 export function FundingGauge({
@@ -55,59 +62,88 @@ export function FundingGauge({
   const x = apr === null ? null : position(apr) * 100;
   return (
     <div className="min-w-0" data-testid="funding-gauge">
-      <div className="flex items-baseline justify-between gap-2">
-        <div className="flex items-baseline gap-2">
-          {label && <span className="font-semibold">{label}</span>}
-          <span className={`font-semibold ${compact ? "text-sm" : "text-lg"} ${L?.tone ?? "text-zinc-400"}`}>{L?.word ?? "No data"}</span>
+      <div className={`flex justify-between gap-3 ${compact ? "items-baseline" : "items-end"}`}>
+        <div className="min-w-0">
+          {label && (
+            <div className={compact ? "text-sm font-semibold text-white" : "font-mono text-xs font-medium uppercase tracking-[0.12em] text-zinc-400"}>
+              {label}
+            </div>
+          )}
+          <div className={`flex items-center gap-1.5 font-semibold ${compact ? "mt-0.5 text-sm" : "mt-1.5 text-base"} ${L?.tone ?? "text-zinc-500"}`}>
+            {L && <span aria-hidden className={`h-2 w-2 shrink-0 rounded-full ${L.dot}`} />}
+            {L?.word ?? "No data"}
+          </div>
         </div>
-        {apr !== null && (
-          <span className="num text-xs text-zinc-500" title="funding right now, as a yearly rate">
-            {aprPct(apr)}
-          </span>
-        )}
+        {apr !== null &&
+          (compact ? (
+            <span className="num font-mono text-xs text-zinc-400" title="funding right now, as a yearly rate">
+              {aprPct(apr)}
+            </span>
+          ) : (
+            <span className="num shrink-0 text-right" title="funding right now, as a yearly rate">
+              <span className="text-3xl font-semibold tracking-tight text-white sm:text-4xl">{(apr * 100).toFixed(2)}</span>
+              <span className="ml-1 font-mono text-xs text-zinc-500">%/yr</span>
+            </span>
+          ))}
       </div>
-      <div className="relative mt-1.5" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={x ?? undefined} aria-label={L ? `Funding is ${L.word.toLowerCase()}` : "No funding data"}>
-        <div className="flex h-2 gap-0.5 overflow-hidden rounded-full">
-          <div className="flex-1 bg-sky-200 dark:bg-sky-500/30" />
-          <div className="flex-1 bg-zinc-200 dark:bg-zinc-700" />
-          <div className="flex-1 bg-orange-200 dark:bg-orange-500/30" />
+      <div
+        className={`relative ${compact ? "mt-2" : "mt-3"}`}
+        role="meter"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={x ?? undefined}
+        aria-label={L ? `Funding is ${L.word.toLowerCase()}` : "No funding data"}
+      >
+        <div className="flex h-1.5 gap-0.5 overflow-hidden rounded-full">
+          {ZONES.map((z) => (
+            <div key={z} className={`flex-1 ${LEVEL[z].zone} ${z === level ? "" : "opacity-25"}`} />
+          ))}
         </div>
         {x !== null && (
           <div
-            className={`absolute top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow dark:border-zinc-900 ${L?.dot}`}
+            aria-hidden
+            className="absolute top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white ring-[3px] ring-surface"
             style={{ left: `${x}%` }}
           />
         )}
       </div>
       {!compact && (
-        <div className="mt-1 flex justify-between text-[10px] uppercase tracking-wide text-zinc-400">
+        <div className="mt-1.5 flex justify-between font-mono text-[10px] uppercase tracking-wider text-zinc-500">
           <span>calm</span>
           <span>normal</span>
           <span>hot</span>
         </div>
       )}
-      {(sub || (!compact && L)) && <div className="mt-1 text-xs text-zinc-500">{sub ?? L?.line}</div>}
+      {(sub || (!compact && L)) && <div className="mt-1.5 text-xs leading-relaxed text-zinc-500">{sub ?? L?.line}</div>}
     </div>
   );
 }
 
 /** Hero card: calm / normal / hot for each asset on Phoenix (the venue markets settle on). */
-export function FundingNow({ rates, details }: { rates: LatestRate[]; details?: ReactNode }) {
+export function FundingNow({ rates, details, stats }: { rates: LatestRate[]; details?: ReactNode; stats?: ReactNode }) {
   const phoenix = (a: string) => rates.find((r) => r.venue === "phoenix" && r.asset === a) ?? null;
   return (
-    <div className="card p-4 sm:p-5" data-testid="funding-now">
-      <div className="flex items-baseline justify-between gap-2">
-        <h2 className="font-semibold">Funding right now</h2>
-        <span className="text-xs text-zinc-500">Phoenix · updated every minute</span>
+    <div className="rounded-2xl border border-line-strong bg-surface/95 p-5 shadow-2xl shadow-black/60 sm:p-6" data-testid="funding-now">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="font-mono text-xs font-medium uppercase tracking-[0.12em] text-zinc-300">Funding right now</h2>
+        <span className="pill-live">
+          <span aria-hidden className="h-1.5 w-1.5 animate-pulse rounded-full bg-mint motion-reduce:animate-none" />
+          Live
+        </span>
       </div>
-      <p className="mt-1 text-sm text-zinc-500">
+      <p className="mt-3 text-sm leading-relaxed text-zinc-400">
         Funding = the fee traders betting on a rise (longs) pay those betting on a fall (shorts), every hour.
       </p>
-      <div className="mt-4 space-y-4">
+      <div className="mt-1 font-mono text-[11px] text-zinc-500">Phoenix · updated every minute</div>
+      <div className="mt-4 divide-y divide-line">
         {ASSETS.map((a) => {
           const r = phoenix(a);
           return (
-            <Link key={a} href={`/?asset=${a}#markets`} className="block rounded-lg px-2 py-1.5 hover:bg-zinc-50 dark:hover:bg-zinc-800/40">
+            <Link
+              key={a}
+              href={`/?asset=${a}#markets`}
+              className="-mx-3 block rounded-xl px-3 py-4 transition-colors duration-150 hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-brand-400"
+            >
               <FundingGauge
                 apr={r?.apr ?? null}
                 label={a}
@@ -117,6 +153,7 @@ export function FundingNow({ rates, details }: { rates: LatestRate[]; details?: 
           );
         })}
       </div>
+      {stats && <div className="mt-4 grid grid-cols-3 gap-px overflow-hidden rounded-xl border border-line bg-line">{stats}</div>}
       {details}
     </div>
   );

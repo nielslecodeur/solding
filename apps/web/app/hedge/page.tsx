@@ -21,20 +21,23 @@ export default async function HedgePage() {
   return (
     <div className="space-y-6">
       <div className="max-w-3xl">
-        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Hedge my carry</h1>
-        <div className="mt-3 space-y-1 text-zinc-600 dark:text-zinc-400">
+        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Hedge my carry</h1>
+        <div className="mt-4 space-y-2 text-zinc-400">
           <p>
-            <b className="text-zinc-900 dark:text-zinc-100">1.</b> A carry trade means buying the coin and betting against it on the perp at
-            the same time: price moves cancel out and you <b>collect funding</b> every hour. Your risk is funding dropping.
+            <b className="font-mono text-zinc-100">1.</b> A carry trade means buying the coin and betting against it on the perp at
+            the same time: price moves cancel out and you <b className="text-zinc-100">collect funding</b> every hour. Your risk is funding dropping.
           </p>
           <p>
-            <b className="text-zinc-900 dark:text-zinc-100">2.</b> A <b>NO</b> bet pays $1 per share when funding averages at or below the
+            <b className="font-mono text-zinc-100">2.</b> A <b className="text-no">NO</b> bet pays $1 per share when funding averages at or below the
             market&apos;s line over its 6 or 24 hours: exactly when your carry income disappoints.
           </p>
           <p>
-            <b className="text-zinc-900 dark:text-zinc-100">3.</b> Buy enough NO to make up the income you&apos;d lose. If funding stays
+            <b className="font-mono text-zinc-100">3.</b> Buy enough NO to make up the income you&apos;d lose. If funding stays
             high, you only lose what you paid for the bet. Play money (devnet).{" "}
-            <Link href="/learn" className="text-brand-600 hover:underline dark:text-brand-400">
+            <Link
+              href="/learn"
+              className="rounded text-brand-400 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400"
+            >
               New to funding? 60-second guide →
             </Link>
           </p>

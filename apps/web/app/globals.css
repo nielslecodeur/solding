@@ -3,33 +3,78 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
-  --color-brand-50: #f3f1ff;
-  --color-brand-100: #e9e5ff;
-  --color-brand-400: #9a87fb;
-  --color-brand-500: #7c5cf6;
-  --color-brand-600: #6a3ee9;
-  --color-brand-700: #5a2fcc;
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* Surfaces (dark only, see docs/DESIGN.md) */
+  --color-ink: #050506;        /* page background */
+  --color-surface: #0e0e11;    /* cards */
+  --color-surface-2: #16161b;  /* raised: inputs, table rows on hover, inner tiles */
+  --color-line: rgb(255 255 255 / 0.08);
+  --color-line-strong: rgb(255 255 255 / 0.16);
+
+  /* Brand: Solana-style purple (primary actions) + mint (money, live, positive) */
+  --color-brand-50: #1a1030;
+  --color-brand-100: #241445;
+  --color-brand-400: #b57bff;
+  --color-brand-500: #9945ff;
+  --color-brand-600: #8a3cf0;
+  --color-brand-700: #7429d6;
+  --color-mint: #14f195;       /* text / pills / big money numbers */
+  --color-mint-mark: #14b87c;  /* chart marks & fills (validated vs fuchsia on #0b0b0d) */
+
+  /* Outcomes: YES = mint, NO = fuchsia (green/red fails deutan CVD; this pair passes, dE 19) */
+  --color-yes: #14f195;
+  --color-yes-mark: #14b87c;
+  --color-no: #f0abfc;
+  --color-no-mark: #d946ef;
+
+  /* Funding gauge: diverging calm (cool) / normal (neutral) / hot (warm), validated pair */
+  --color-calm: #3d7ff0;
+  --color-normal: #71717a;
+  --color-hot: #e06a20;
 }
 
 :root {
-  color-scheme: light;
-}
-.dark {
   color-scheme: dark;
 }
 
 body {
-  @apply bg-zinc-50 text-zinc-900 antialiased dark:bg-zinc-950 dark:text-zinc-100;
+  @apply bg-ink text-zinc-100 antialiased;
 }
 
-.num {
-  font-variant-numeric: tabular-nums;
-}
+@layer components {
+  /* Small uppercase mono label (metadata, stat labels, section kickers). */
+  .label-mono {
+    @apply font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-zinc-400;
+  }
 
-.card {
-  @apply rounded-xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900;
+  /* Dot-matrix texture (hero frames, resolved banners). Put on an absolutely positioned layer. */
+  .dot-grid {
+    background-image: radial-gradient(rgb(20 241 149 / 0.55) 1px, transparent 1.2px);
+    background-size: 6px 6px;
+  }
+  .dot-grid-purple {
+    background-image: radial-gradient(rgb(153 69 255 / 0.5) 1px, transparent 1.2px);
+    background-size: 6px 6px;
+  }
+  /* Fades a dot layer toward the center so it reads as a frame. */
+  .mask-frame {
+    mask-image: radial-gradient(ellipse at center, transparent 55%, black 85%);
+  }
+
+  /* Live pill: mint dot + mono text. */
+  .pill-live {
+    @apply inline-flex items-center gap-1.5 rounded-full bg-mint/15 px-2 py-0.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-mint;
+  }
+
+  .num {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .card {
+    @apply rounded-2xl border border-line bg-surface;
+  }
 }
 
 /* Wallet adapter button, toned down to match the header. */

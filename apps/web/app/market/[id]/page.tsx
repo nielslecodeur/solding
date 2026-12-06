@@ -22,7 +22,7 @@ import {
 } from "@/lib/format";
 import { FundingChart } from "@/components/FundingChart";
 import { TradePanel } from "@/components/TradePanel";
-import { Badge, MockNote, Stat } from "@/components/ui";
+import { MockNote, Stat } from "@/components/ui";
 import { FundingGauge, LEVEL } from "@/components/FundingGauge";
 import { LiveBanner } from "@/components/LiveBanner";
 import { LocalTime, YourTime } from "@/components/LocalTime";
@@ -56,22 +56,26 @@ export default async function MarketPage({ params, searchParams }: { params: Par
 
   const yn = plainYesNo(s);
   const levelName = strikeName(s.strikeApr);
+  const big = "text-2xl font-semibold tracking-tight sm:text-4xl";
+
+  const link = "font-medium text-brand-400 underline-offset-4 transition-colors hover:text-white hover:underline";
+  const pill = "inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 font-mono text-[11px] font-semibold uppercase tracking-wider";
 
   const details = (
-    <details className="card group p-5" id="details">
-      <summary className="cursor-pointer list-none font-semibold">
-        <span className="inline-block transition-transform group-open:rotate-90">›</span> Details / exact rule
+    <details className="card group p-5 sm:p-6" id="details">
+      <summary className="cursor-pointer list-none font-semibold text-white">
+        <span className="mr-1 inline-block text-zinc-500 transition-transform group-open:rotate-90">›</span> Details / exact rule
         <span className="ml-2 text-xs font-normal text-zinc-500">how the result is computed and proven</span>
       </summary>
-      <div className="mt-3 space-y-5">
+      <div className="mt-5 space-y-6 border-t border-line pt-5">
         <div>
-          <div className="text-xs font-medium uppercase tracking-wide text-zinc-500">Exact rule</div>
-          <p className="mt-1 text-sm" data-testid="exact-rule">
+          <div className="label-mono">Exact rule</div>
+          <p className="mt-2 text-sm leading-relaxed text-zinc-200" data-testid="exact-rule">
             {ruleText(s)}
           </p>
-          <p className="mt-1 font-mono text-xs text-zinc-500">{technicalTitle(s)}</p>
+          <p className="mt-1.5 font-mono text-xs text-zinc-500">{technicalTitle(s)}</p>
         </div>
-        <ul className="list-disc space-y-1 pl-5 text-sm text-zinc-600 dark:text-zinc-400">
+        <ul className="list-disc space-y-1.5 pl-5 text-sm leading-relaxed text-zinc-400 marker:text-zinc-600">
           <li>
             Source: {VENUE_LABEL[s.venue]}&apos;s settled hourly funding for {s.asset} (public history API), as an hourly rate × 8,760.
             Predicted rates never count.
@@ -81,8 +85,8 @@ export default async function MarketPage({ params, searchParams }: { params: Par
             decimals.
           </li>
           <li>
-            <b>YES</b> if TWAP &gt; {strikeLabel} (strictly), otherwise <b>NO</b>. If fewer than 80% of the hourly prints are available
-            (under {minSamples} of {m.windowHours}), the market resolves <b>NO</b>: the pm-AMM has no void outcome.
+            <b className="text-yes">YES</b> if TWAP &gt; {strikeLabel} (strictly), otherwise <b className="text-no">NO</b>. If fewer than 80% of the hourly
+            prints are available (under {minSamples} of {m.windowHours}), the market resolves <b className="text-no">NO</b>: the pm-AMM has no void outcome.
           </li>
           <li>
             Trading closes when the window opens ({utc(s.windowStart)}), so nobody trades on a partly known average. The keeper
@@ -91,11 +95,11 @@ export default async function MarketPage({ params, searchParams }: { params: Par
           <li>Runs on Solana devnet, nothing real at stake. Priced by Spark&apos;s pm-AMM; $ = mUSDC play money.</li>
         </ul>
         <div className="flex flex-wrap gap-4 text-sm">
-          <a href={RESOLUTION_RULE_URL} target="_blank" rel="noreferrer" className="font-medium text-brand-600 hover:underline dark:text-brand-400">
+          <a href={RESOLUTION_RULE_URL} target="_blank" rel="noreferrer" className={link}>
             Full resolution rule →
           </a>
           {r ? (
-            <Link href={`/proofs#${s.id}`} className="font-medium text-brand-600 hover:underline dark:text-brand-400">
+            <Link href={`/proofs#${s.id}`} className={link}>
               Proof of resolution →
             </Link>
           ) : (
@@ -105,31 +109,32 @@ export default async function MarketPage({ params, searchParams }: { params: Par
 
         {r && (
           <div className="num text-sm" data-testid="resolution-proof">
-            <div className="text-xs font-medium uppercase tracking-wide text-zinc-500">Resolution proof</div>
-            <dl className="mt-2 grid grid-cols-[140px_1fr] gap-y-1.5">
+            <div className="label-mono">Resolution proof</div>
+            <dl className="mt-3 grid grid-cols-[140px_1fr] gap-y-2 text-zinc-200">
               <dt className="text-zinc-500">TWAP</dt>
               <dd>
-                {pct(r.twapApr, 4)} vs strike {strikeLabel} → <b>{r.outcome}</b>
-                {r.insufficientData && <span className="ml-2 text-amber-600">(coverage under 80%: NO by rule)</span>}
+                <span className="font-mono">{pct(r.twapApr, 4)}</span> vs strike {strikeLabel} →{" "}
+                <b className={r.outcome === "YES" ? "text-yes" : "text-no"}>{r.outcome}</b>
+                {r.insufficientData && <span className="ml-2 text-amber-300">(coverage under 80%: NO by rule)</span>}
               </dd>
               <dt className="text-zinc-500">Samples</dt>
               <dd>
                 {r.sampleCount}/{m.windowHours}
                 {r.coverage !== null && ` (coverage ${Math.round(r.coverage * 100)}%)`} ·{" "}
-                <a href={`/api/proof/${s.id}`} className="text-brand-600 hover:underline dark:text-brand-400">
+                <a href={`/api/proof/${s.id}`} className={link}>
                   download the exact bytes
                 </a>
               </dd>
               <dt className="text-zinc-500">sha256 (recomputed)</dt>
               <dd className="break-all font-mono text-xs">
                 {r.samplesSha256}
-                {!r.recomputed && <span className="ml-1 text-amber-600">(venue API unavailable: value from the memo)</span>}
+                {!r.recomputed && <span className="ml-1 text-amber-300">(venue API unavailable: value from the memo)</span>}
               </dd>
               <dt className="text-zinc-500">sha256 in memo</dt>
               <dd className="break-all font-mono text-xs">
                 {r.memoSha256 ?? "memo not found yet"}{" "}
-                {r.hashMatchesMemo === true && <span className="font-sans font-semibold text-emerald-600">✓ match</span>}
-                {r.hashMatchesMemo === false && <span className="font-sans font-semibold text-rose-600">✗ mismatch</span>}
+                {r.hashMatchesMemo === true && <span className="font-sans font-semibold text-mint">✓ match</span>}
+                {r.hashMatchesMemo === false && <span className="font-sans font-semibold text-red-400">✗ mismatch</span>}
               </dd>
               <dt className="text-zinc-500">Resolution tx</dt>
               <dd className="font-mono text-xs">
@@ -140,7 +145,7 @@ export default async function MarketPage({ params, searchParams }: { params: Par
                     {shortHash(r.txSignature, 10)} <MockNote>mock</MockNote>
                   </span>
                 ) : (
-                  <a href={explorerTx(r.txSignature)} target="_blank" rel="noreferrer" className="text-brand-600 hover:underline">
+                  <a href={explorerTx(r.txSignature)} target="_blank" rel="noreferrer" className={link}>
                     {shortHash(r.txSignature, 10)} ↗
                   </a>
                 )}
@@ -155,11 +160,11 @@ export default async function MarketPage({ params, searchParams }: { params: Par
           </div>
         )}
 
-        <div className="text-xs text-zinc-500">
+        <div className="border-t border-line pt-4 text-xs text-zinc-500">
           <div>
             Market account:{" "}
             {m.pmAmmAddress ? (
-              <a href={explorerAddress(m.pmAmmAddress)} className="font-mono text-brand-600 hover:underline" target="_blank" rel="noreferrer" data-testid="market-account">
+              <a href={explorerAddress(m.pmAmmAddress)} className={`font-mono ${link}`} target="_blank" rel="noreferrer" data-testid="market-account">
                 {shortHash(m.pmAmmAddress, 4)}
               </a>
             ) : (
@@ -168,100 +173,129 @@ export default async function MarketPage({ params, searchParams }: { params: Par
             {m.pmAmmMarketId !== null && (
               <>
                 {" · "}
-                <a href={`${SPARK_APP_URL}/market/${m.pmAmmMarketId}`} className="text-brand-600 hover:underline" target="_blank" rel="noreferrer">
+                <a href={`${SPARK_APP_URL}/market/${m.pmAmmMarketId}`} className={link} target="_blank" rel="noreferrer">
                   open in Spark&apos;s app
                 </a>
               </>
             )}
           </div>
-          <div className="mt-1">
+          <div className="mt-1.5">
             pm-AMM program:{" "}
-            <a href={explorerAddress(PM_AMM_PROGRAM_ID)} className="font-mono text-brand-600 hover:underline" target="_blank" rel="noreferrer">
+            <a href={explorerAddress(PM_AMM_PROGRAM_ID)} className={`font-mono ${link}`} target="_blank" rel="noreferrer">
               {shortHash(PM_AMM_PROGRAM_ID, 4)}
             </a>{" "}
             · liquidity {compactUsd(m.liquidityUsdc)} mUSDC · {m.trades} trade{m.trades === 1 ? "" : "s"}
           </div>
-          <div className="mt-1 break-all font-mono text-[11px]">id: {s.id}</div>
+          <div className="mt-1.5 break-all font-mono text-[11px] text-zinc-600">id: {s.id}</div>
         </div>
       </div>
     </details>
   );
 
   return (
-    <div className="space-y-6">
-      <div>
-        <Link href="/#markets" className="text-sm text-zinc-500 hover:text-zinc-900 dark:hover:text-white">
-          ← All markets
-        </Link>
-        <div className="mt-3 flex flex-wrap items-center gap-2">
-          <Badge>{s.asset}</Badge>
-          <Badge>{m.windowHours}-hour average</Badge>
-          {m.status === "open" ? (
-            <Badge tone="brand">betting open · closes in {inWords(m.tradingEndsAt - now)}</Badge>
-          ) : m.status === "closed" ? (
-            <Badge tone="amber">{now < s.windowEnd ? `betting closed · result in ${inWords(s.windowEnd - now)}` : "result coming"}</Badge>
-          ) : (
-            <Badge tone={r?.outcome === "YES" ? "green" : "red"}>result: {r?.outcome === "YES" ? "YES" : "NO"}</Badge>
+    <div className="space-y-8">
+      <header className="relative">
+        {/* dithered purple texture, top right (decorative) */}
+        <div
+          aria-hidden
+          className="dot-grid-purple pointer-events-none absolute -top-8 right-0 hidden h-72 w-1/2 opacity-40 [mask-image:radial-gradient(ellipse_at_top_right,black,transparent_70%)] sm:block"
+        />
+        <div className="relative">
+          <Link href="/#markets" className="label-mono inline-flex items-center gap-1.5 transition-colors hover:text-white">
+            ← All markets
+          </Link>
+          <div className="mt-6 flex flex-wrap items-center gap-x-3 gap-y-2">
+            {m.status === "open" ? (
+              <span className="pill-live">
+                <span className="h-1.5 w-1.5 rounded-full bg-mint motion-safe:animate-pulse" />
+                betting open · closes in {inWords(m.tradingEndsAt - now)}
+              </span>
+            ) : m.status === "closed" ? (
+              <span className={`${pill} border border-line-strong text-zinc-300`}>
+                <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
+                {now < s.windowEnd ? `betting closed · result in ${inWords(s.windowEnd - now)}` : "result coming"}
+              </span>
+            ) : (
+              <span className={`${pill} ${r?.outcome === "YES" ? "bg-yes/15 text-yes" : "bg-no-mark/15 text-no"}`}>
+                result: {r?.outcome === "YES" ? "YES" : "NO"}
+              </span>
+            )}
+            <span className="label-mono text-zinc-400">{s.asset}</span>
+            <span className="text-zinc-700" aria-hidden>
+              /
+            </span>
+            <span className="label-mono">{m.windowHours}-hour average</span>
+            {DATA_IS_MOCK && <MockNote>mock data</MockNote>}
+          </div>
+          <h1 className="mt-4 max-w-4xl text-3xl font-semibold leading-[1.1] tracking-tight text-balance text-white sm:text-5xl">{plainQuestion(s)}</h1>
+          <p className="mt-4 max-w-3xl leading-relaxed text-zinc-400">
+            Averaged from <LocalTime ts={s.windowStart} className="font-medium text-zinc-100" /> to{" "}
+            <LocalTime ts={s.windowEnd} className="font-medium text-zinc-100" />
+            <YourTime />. <span className="text-yes">{yn.yes}</span>, <span className="text-no">{yn.no}</span>.{" "}
+            <a href="#details" className={`text-sm ${link}`}>
+              Exact rule ↓
+            </a>
+          </p>
+          {m.status === "open" && (
+            <a
+              href="#trade"
+              className="mt-5 inline-flex h-11 items-center rounded-xl bg-brand-500 px-5 text-sm font-semibold text-white transition-colors hover:bg-brand-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400 lg:hidden"
+            >
+              Bet YES / NO ↓
+            </a>
           )}
-          {DATA_IS_MOCK && <MockNote>mock data</MockNote>}
         </div>
-        <h1 className="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">{plainQuestion(s)}</h1>
-        <p className="mt-1 text-zinc-600 dark:text-zinc-400">
-          Averaged from <LocalTime ts={s.windowStart} className="font-medium text-zinc-900 dark:text-zinc-100" /> to{" "}
-          <LocalTime ts={s.windowEnd} className="font-medium text-zinc-900 dark:text-zinc-100" />
-          <YourTime />. <span className="text-emerald-700 dark:text-emerald-400">{yn.yes}</span>,{" "}
-          <span className="text-rose-700 dark:text-rose-400">{yn.no}</span>.{" "}
-          <a href="#details" className="text-sm text-brand-600 hover:underline dark:text-brand-400">
-            Exact rule ↓
-          </a>
-        </p>
-        {m.status === "open" && (
-          <a href="#trade" className="mt-3 inline-block rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white lg:hidden">
-            Bet YES / NO ↓
-          </a>
-        )}
-      </div>
+      </header>
 
       <LiveBanner m={m} now={now} runningAvg={runningTwap} hoursSettled={inWindow.length} currentApr={current?.apr ?? null} />
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="min-w-0 space-y-6">
-          <div className="card grid grid-cols-2 gap-4 p-5 sm:grid-cols-4">
-            <Stat
-              label={m.status === "resolved" ? "Result" : "Chance of YES"}
-              value={
-                m.status === "resolved" ? (
-                  r?.outcome === "YES" ? "YES" : "NO"
-                ) : (
-                  <span className="text-emerald-600 dark:text-emerald-400">{prob(m.yesPrice)}</span>
-                )
-              }
-              sub={
-                m.status === "resolved"
-                  ? r?.resolvedAt && <LocalTime ts={r.resolvedAt} />
-                  : m.status === "closed"
-                    ? "last odds (betting closed)"
-                    : `the crowd's odds · NO ${prob(1 - m.yesPrice)}`
-              }
-            />
-            <Stat label="Line to beat" value={`${strikeYr(s.strikeApr)}`} sub={levelName ?? "average must be above it"} />
-            <Stat
-              label={r ? "Final average" : "Average so far"}
-              value={twap === null ? "—" : `${(twap * 100).toFixed(2)}%`}
-              sub={r ? `${r.sampleCount} of ${m.windowHours} hours` : started ? `${inWindow.length} of ${m.windowHours} hours counted` : "starts when betting closes"}
-            />
-            <Stat
-              label={m.status === "open" ? "Betting closes in" : "Traded"}
-              value={m.status === "open" ? inWords(m.tradingEndsAt - now) : compactUsd(m.volumeUsdc)}
-              sub={m.status === "open" ? `${compactUsd(m.volumeUsdc)} traded · play money` : "play money (devnet)"}
-            />
+          {/* stats: 2×2 big numbers, hairline dividers via a 1px gap on the line color */}
+          <div className="card grid grid-cols-2 gap-px overflow-hidden bg-line">
+            <div className="bg-surface p-5 sm:p-6">
+              <Stat
+                label={m.status === "resolved" ? "Result" : "Chance of YES"}
+                value={
+                  m.status === "resolved" ? (
+                    <span className={`${big} ${r?.outcome === "YES" ? "text-yes" : "text-no"}`}>{r?.outcome === "YES" ? "YES" : "NO"}</span>
+                  ) : (
+                    <span className={`${big} text-mint`}>{prob(m.yesPrice)}</span>
+                  )
+                }
+                sub={
+                  m.status === "resolved"
+                    ? r?.resolvedAt && <LocalTime ts={r.resolvedAt} />
+                    : m.status === "closed"
+                      ? "last odds (betting closed)"
+                      : `the crowd's odds · NO ${prob(1 - m.yesPrice)}`
+                }
+              />
+            </div>
+            <div className="bg-surface p-5 sm:p-6">
+              <Stat label="Line to beat" value={<span className={`${big} text-white`}>{strikeYr(s.strikeApr).replace(" %/yr", "")} <span className="text-base font-normal text-zinc-500">%/yr</span></span>} sub={levelName ?? "average must be above it"} />
+            </div>
+            <div className="bg-surface p-5 sm:p-6">
+              <Stat
+                label={r ? "Final average" : "Average so far"}
+                value={<span className={`${big} text-white`}>{twap === null ? "—" : `${(twap * 100).toFixed(2)}%`}</span>}
+                sub={r ? `${r.sampleCount} of ${m.windowHours} hours` : started ? `${inWindow.length} of ${m.windowHours} hours counted` : "starts when betting closes"}
+              />
+            </div>
+            <div className="bg-surface p-5 sm:p-6">
+              <Stat
+                label={m.status === "open" ? "Betting closes in" : "Traded"}
+                value={<span className={`${big} text-white`}>{m.status === "open" ? inWords(m.tradingEndsAt - now) : compactUsd(m.volumeUsdc)}</span>}
+                sub={m.status === "open" ? `${compactUsd(m.volumeUsdc)} traded · play money` : "play money (devnet)"}
+              />
+            </div>
           </div>
 
-          <div className="card p-4 sm:p-5">
-            <div className="mb-4 grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,260px)] sm:items-start">
+          <div className="card p-5 sm:p-6">
+            <div className="mb-5 grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,260px)] sm:items-start">
               <div>
-                <h2 className="font-semibold">{s.asset} funding, hour by hour</h2>
-                <p className="mt-0.5 text-xs text-zinc-500">
+                <h2 className="text-lg font-semibold tracking-tight text-white">{s.asset} funding, hour by hour</h2>
+                <p className="mt-1 text-xs leading-relaxed text-zinc-500">
                   Funding = the fee longs pay shorts every hour, shown as a yearly rate. The shaded zone is the {m.windowHours} hours that
                   count.
                 </p>
@@ -278,27 +312,27 @@ export default async function MarketPage({ params, searchParams }: { params: Par
               twapLabel={r ? "average" : "average so far"}
               strikeLabel={levelName === "the normal level" ? "normal" : "line"}
             />
-            <p className="mt-2 text-xs text-zinc-500">
+            <p className="mt-3 border-t border-line pt-3 text-xs leading-relaxed text-zinc-500">
               Purple line: funding each hour (dot = this hour&apos;s estimate). Dashed: the line to beat. Green: the average of the hours that
               count so far. Chart times in UTC; hover for details. Source: {VENUE_LABEL[s.venue]} public funding history.
             </p>
           </div>
 
-          <div className="card p-5">
-            <h2 className="font-semibold">How you win</h2>
-            <ul className="mt-2 space-y-1.5 text-sm text-zinc-600 dark:text-zinc-400">
+          <div className="card p-5 sm:p-6">
+            <h2 className="text-lg font-semibold tracking-tight text-white">How you win</h2>
+            <ul className="mt-3 space-y-2 text-sm leading-relaxed text-zinc-400">
               <li>
-                <b className="text-zinc-900 dark:text-zinc-100">YES</b> wins if {s.asset} funding averages above {strikeYr(s.strikeApr)}
-                {levelName ? ` (${levelName})` : ""} over the {m.windowHours} hours. Otherwise <b className="text-zinc-900 dark:text-zinc-100">NO</b> wins.
+                <b className="text-yes">YES</b> wins if {s.asset} funding averages above <span className="font-mono text-zinc-200">{strikeYr(s.strikeApr)}</span>
+                {levelName ? ` (${levelName})` : ""} over the {m.windowHours} hours. Otherwise <b className="text-no">NO</b> wins.
               </li>
               <li>Betting closes when the {m.windowHours} hours start, so nobody bets on a half-known average.</li>
               <li>
                 The result is computed automatically from Phoenix&apos;s published numbers, and anyone can check it.{" "}
-                <Link href="/learn" className="text-brand-600 hover:underline dark:text-brand-400">
+                <Link href="/learn" className={link}>
                   How it works →
                 </Link>
               </li>
-              <li className="text-xs">$ = play money (devnet). Nothing real at stake.</li>
+              <li className="text-xs text-zinc-500">$ = play money (devnet). Nothing real at stake.</li>
             </ul>
           </div>
 

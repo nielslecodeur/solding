@@ -19,12 +19,13 @@ export function FundingDemo() {
   });
   const avg = hours.reduce((a, b) => a + b, 0) / hours.length;
   const yes = avg > NORMAL_APR + 1e-12;
+  // % from the top of the plot.
   const y = (v: number) => 100 - ((Math.min(Math.max(v, LO), HI) - LO) / (HI - LO)) * 100;
   const mood = heat < 25 ? "More people betting on a fall" : heat < 55 ? "A calm market" : "Everyone piling into longs";
 
   return (
-    <div className="card p-4 sm:p-5" data-testid="funding-demo">
-      <label className="block text-sm font-medium" htmlFor="heat">
+    <div className="rounded-2xl border border-line bg-surface p-5 sm:p-6" data-testid="funding-demo">
+      <label className="block text-sm font-medium text-white" htmlFor="heat">
         Try it: how crowded is the “price goes up” side?
       </label>
       <input
@@ -34,49 +35,61 @@ export function FundingDemo() {
         max={100}
         value={heat}
         onChange={(e) => setHeat(Number(e.target.value))}
-        className="mt-2 w-full accent-brand-600"
+        className="mt-3 w-full cursor-pointer accent-brand-500"
       />
-      <div className="flex justify-between text-xs text-zinc-500">
+      <div className="mt-1 flex justify-between gap-2 font-mono text-[11px] uppercase tracking-wider text-zinc-500">
         <span>quiet</span>
-        <span className="font-medium text-zinc-700 dark:text-zinc-300">{mood}</span>
+        <span className="text-center normal-case tracking-normal text-zinc-200">{mood}</span>
         <span>crowded</span>
       </div>
 
-      <svg viewBox="0 0 240 100" className="mt-4 h-40 w-full" preserveAspectRatio="none" role="img" aria-label="24 hourly funding payments">
-        {hours.map((v, i) => (
-          <rect
-            key={i}
-            x={i * 10 + 1}
-            width={8}
-            y={y(v)}
-            height={100 - y(v)}
-            className={v > NORMAL_APR + 1e-9 ? "fill-orange-400/80" : v < NORMAL_APR - 1e-9 ? "fill-sky-400/80" : "fill-zinc-400/70"}
-          />
-        ))}
-        <line x1={0} x2={240} y1={y(NORMAL_APR)} y2={y(NORMAL_APR)} className="stroke-zinc-800 dark:stroke-zinc-200" strokeWidth={0.8} strokeDasharray="4 3" vectorEffect="non-scaling-stroke" />
-        <line x1={0} x2={240} y1={y(avg)} y2={y(avg)} className="stroke-emerald-600 dark:stroke-emerald-400" strokeWidth={2} vectorEffect="non-scaling-stroke" />
-      </svg>
-      <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-zinc-500">
-        <span>Bars: the 24 hourly payments</span>
-        <span>
-          <span className="mr-1 inline-block w-4 border-t-2 border-dashed border-zinc-700 align-middle dark:border-zinc-300" />
+      {/* 24 bars on a diverging scale (calm / normal / hot), the normal level dashed, the average solid. */}
+      <div className="relative mt-6 h-40 border-b border-line-strong" role="img" aria-label="24 hourly funding payments">
+        <div className="absolute inset-0 flex items-end gap-0.5">
+          {hours.map((v, i) => (
+            // Full-height column = hit target larger than the bar, for the hover tooltip.
+            <div key={i} className="flex h-full flex-1 items-end" title={`Hour ${i + 1}: ${(v * 100).toFixed(2)} %/yr`}>
+              <div
+                className={`w-full rounded-t-[4px] transition-[height] duration-200 motion-reduce:transition-none ${
+                  v > NORMAL_APR + 1e-9 ? "bg-hot" : v < NORMAL_APR - 1e-9 ? "bg-calm" : "bg-normal"
+                }`}
+                style={{ height: `${100 - y(v)}%` }}
+              />
+            </div>
+          ))}
+        </div>
+        <div aria-hidden className="pointer-events-none absolute inset-x-0 border-t border-dashed border-zinc-300" style={{ top: `${y(NORMAL_APR)}%` }} />
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-x-0 h-0.5 -translate-y-1/2 bg-white ring-2 ring-surface transition-[top] duration-200 motion-reduce:transition-none"
+          style={{ top: `${y(avg)}%` }}
+        />
+      </div>
+      <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1.5 text-xs text-zinc-400">
+        <span className="inline-flex items-center gap-1.5">
+          <span aria-hidden className="flex gap-px">
+            <span className="h-2.5 w-1.5 rounded-t-[2px] bg-calm" />
+            <span className="h-2.5 w-1.5 rounded-t-[2px] bg-normal" />
+            <span className="h-2.5 w-1.5 rounded-t-[2px] bg-hot" />
+          </span>
+          Bars: the 24 hourly payments
+        </span>
+        <span className="inline-flex items-center">
+          <span aria-hidden className="mr-1.5 inline-block w-4 border-t-2 border-dashed border-zinc-300" />
           normal level 10.95 %/yr
         </span>
-        <span>
-          <span className="mr-1 inline-block w-4 border-t-2 border-emerald-600 align-middle" />
+        <span className="inline-flex items-center">
+          <span aria-hidden className="mr-1.5 inline-block w-4 border-t-2 border-white" />
           the 24-hour average
         </span>
       </div>
 
-      <div
-        className={`mt-4 rounded-lg px-4 py-3 ${
-          yes ? "bg-emerald-50 text-emerald-900 dark:bg-emerald-500/10 dark:text-emerald-100" : "bg-rose-50 text-rose-900 dark:bg-rose-500/10 dark:text-rose-100"
-        }`}
-      >
-        <div className="text-lg font-bold">
-          {yes ? "YES wins" : "NO wins"}: the average is {(avg * 100).toFixed(2)} %/yr
+      <div className={`mt-5 rounded-xl border px-4 py-3.5 ${yes ? "border-yes/25 bg-yes/10" : "border-no-mark/30 bg-no-mark/10"}`}>
+        <div className="text-lg font-semibold tracking-tight text-white">
+          <span className={yes ? "text-yes" : "text-no"}>{yes ? "YES wins" : "NO wins"}</span>: the average is{" "}
+          <span className="num">{(avg * 100).toFixed(2)} %/yr</span>
         </div>
-        <div className="text-sm opacity-90">
+        <div className="mt-0.5 text-sm text-zinc-300">
           {yes
             ? "Funding ran above the normal level, so “Will traders pay more than normal?” is YES."
             : Math.abs(avg - NORMAL_APR) < 1e-9

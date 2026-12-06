@@ -8,6 +8,8 @@ import { ogQuery, parseShare } from "@/lib/share";
 
 export const dynamic = "force-dynamic";
 
+const FOCUS = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400 focus-visible:ring-offset-2 focus-visible:ring-offset-ink";
+
 type SP = Promise<Record<string, string | string[] | undefined>>;
 
 const getter = (sp: Record<string, string | string[] | undefined>) => (k: string) => (typeof sp[k] === "string" ? (sp[k] as string) : null);
@@ -39,7 +41,7 @@ export default async function SharePage({ searchParams }: { searchParams: SP }) 
     return (
       <div className="card mx-auto max-w-xl px-6 py-12 text-center">
         <div className="text-lg font-semibold">This share link looks broken</div>
-        <Link href="/#markets" className="mt-4 inline-block font-semibold text-brand-600 hover:underline dark:text-brand-400">
+        <Link href="/#markets" className={`mt-4 inline-block rounded font-semibold text-brand-400 hover:underline ${FOCUS}`}>
           Browse markets →
         </Link>
       </div>
@@ -51,15 +53,18 @@ export default async function SharePage({ searchParams }: { searchParams: SP }) 
         alt={`I called it: ${plainQuestion(p.spec)}`}
         width={1200}
         height={630}
-        className="w-full rounded-xl border border-zinc-200 dark:border-zinc-800"
+        className="w-full rounded-2xl border border-line bg-ink"
       />
       <div className="flex flex-wrap gap-3">
-        <Link href={`/market/${encodeURIComponent(p.spec.id)}`} className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700">
+        <Link
+          href={`/market/${encodeURIComponent(p.spec.id)}`}
+          className={`inline-flex h-11 items-center rounded-xl bg-brand-500 px-5 text-sm font-semibold text-white transition-colors hover:bg-brand-600 ${FOCUS}`}
+        >
           See this market
         </Link>
         <Link
           href="/#markets"
-          className="rounded-lg border border-zinc-300 px-4 py-2 text-sm font-semibold hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
+          className={`inline-flex h-11 items-center rounded-xl border border-line-strong px-5 text-sm font-semibold text-zinc-100 transition-colors hover:bg-surface-2 ${FOCUS}`}
         >
           Make your own call
         </Link>

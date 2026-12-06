@@ -6,7 +6,6 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { useWallet } from "@solana/wallet-adapter-react";
 import { useTrader } from "./Providers";
-import { ThemeToggle } from "./ThemeToggle";
 import { ErrorNote, OnboardingProgress, WalletLink } from "./onboarding/PracticeStart";
 import { explorerAddress } from "@/lib/constants";
 import { MIN_SOL, MIN_USDC } from "@/lib/onboarding";
@@ -14,7 +13,7 @@ import { MIN_SOL, MIN_USDC } from "@/lib/onboarding";
 // Wallet modal button renders wallet-dependent markup: client only, avoids hydration mismatch.
 const WalletMultiButton = dynamic(() => import("@solana/wallet-adapter-react-ui").then((m) => m.WalletMultiButton), {
   ssr: false,
-  loading: () => <div className="h-9 w-36 animate-pulse rounded-lg bg-zinc-200 dark:bg-zinc-800" />,
+  loading: () => <div className="h-9 w-36 animate-pulse rounded-xl bg-surface-2" />,
 });
 
 const NAV = [
@@ -29,13 +28,13 @@ const NAV = [
 export function Header() {
   const path = usePathname();
   return (
-    <header className="sticky top-0 z-30 border-b border-zinc-200 bg-white/85 backdrop-blur dark:border-zinc-800 dark:bg-zinc-950/85">
+    <header className="sticky top-0 z-30 border-b border-line bg-ink/80 backdrop-blur-md">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
-        <Link href="/" className="flex shrink-0 items-center gap-2 font-semibold tracking-tight">
+        <Link href="/" className="flex shrink-0 items-center gap-2.5 rounded-lg font-semibold tracking-tight text-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-400">
           <Logo />
           <span className="text-lg">Solding</span>
           <span
-            className="hidden rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold uppercase text-amber-800 sm:inline dark:bg-amber-500/15 dark:text-amber-300"
+            className="hidden rounded-full border border-mint/25 bg-mint/10 px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-mint sm:inline"
             title="Runs on Solana devnet, nothing real at stake"
           >
             play money
@@ -49,10 +48,8 @@ export function Header() {
                 key={n.href}
                 href={n.href}
                 aria-current={active ? "page" : undefined}
-                className={`shrink-0 rounded-md px-3 py-1.5 font-medium transition-colors ${
-                  active
-                    ? "bg-zinc-100 text-zinc-900 dark:bg-zinc-800 dark:text-white"
-                    : "text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white"
+                className={`shrink-0 rounded-lg px-3 py-1.5 font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-brand-400 ${
+                  active ? "bg-surface-2 text-white" : "text-zinc-400 hover:text-white"
                 }`}
               >
                 {n.label}
@@ -61,7 +58,6 @@ export function Header() {
           })}
         </nav>
         <div className="ml-auto flex items-center gap-2">
-          <ThemeToggle />
           <Account />
         </div>
       </div>
@@ -81,7 +77,7 @@ function Account() {
     return (
       <>
         {portfolio && (
-          <span className="num hidden rounded-lg border border-zinc-200 px-2.5 py-1.5 text-xs font-medium sm:inline dark:border-zinc-700" title="Play money (mUSDC on Solana devnet)">
+          <span className="num hidden rounded-xl border border-line-strong px-2.5 py-1.5 font-mono text-xs font-medium text-zinc-200 sm:inline" title="Play money (mUSDC on Solana devnet)">
             {usd0(portfolio.usdc)} play money
           </span>
         )}
@@ -92,7 +88,7 @@ function Account() {
   const running = onboarding.phase === "running";
   // Popover with progress / failure, only when onboarding was started from the header (the bet slip shows its own).
   const popover = startedHere && (running || onboarding.phase === "error") && (
-    <div className="absolute right-0 top-full z-40 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-xl border border-zinc-200 bg-white p-3 shadow-lg dark:border-zinc-800 dark:bg-zinc-900">
+    <div className="absolute right-0 top-full z-40 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-2xl border border-line-strong bg-surface p-3 shadow-2xl shadow-black/60">
       {running ? (
         <OnboardingProgress step={onboarding.step} />
       ) : (
@@ -100,7 +96,7 @@ function Account() {
           <ErrorNote error={onboarding.error} step={onboarding.step}>
             <div className="mt-2 flex gap-3 text-xs font-semibold">
               {onboarding.error.retryable && (
-                <button onClick={() => startPractice()} className="underline">
+                <button onClick={() => startPractice()} className="underline underline-offset-2">
                   Try again
                 </button>
               )}
@@ -126,17 +122,17 @@ function Account() {
       <div className="relative">
         <details className="group">
           <summary
-            className="num flex cursor-pointer list-none items-center gap-2 rounded-lg border border-zinc-200 px-2.5 py-1.5 text-sm font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800 [&::-webkit-details-marker]:hidden"
+            className="num flex h-9 cursor-pointer list-none items-center gap-2 rounded-xl border border-line-strong px-3 font-mono text-sm font-medium text-zinc-100 transition-colors hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-brand-400 [&::-webkit-details-marker]:hidden"
             title="Your practice account (kept in this browser)"
           >
-            <span className={`h-2 w-2 rounded-full ${low ? "bg-amber-500" : "bg-emerald-500"}`} />
+            <span className={`h-2 w-2 rounded-full ${low ? "bg-amber-400" : "bg-mint"}`} />
             <span data-testid="burner-balance">{portfolio ? `${usd0(portfolio.usdc)} practice` : "…"}</span>
           </summary>
-          <div className="absolute right-0 top-full z-40 mt-2 w-64 space-y-2 rounded-xl border border-zinc-200 bg-white p-3 text-sm shadow-lg dark:border-zinc-800 dark:bg-zinc-900">
-            <div className="text-xs text-zinc-500">
+          <div className="absolute right-0 top-full z-40 mt-2 w-64 space-y-2.5 rounded-2xl border border-line-strong bg-surface p-4 text-sm shadow-2xl shadow-black/60">
+            <div className="text-xs leading-relaxed text-zinc-400">
               Practice account, saved in this browser. Play money only: nothing real at stake.
             </div>
-            <Link href="/portfolio" onClick={(e) => e.currentTarget.closest("details")?.removeAttribute("open")} className="block font-medium hover:underline">
+            <Link href="/portfolio" onClick={(e) => e.currentTarget.closest("details")?.removeAttribute("open")} className="block font-medium text-white hover:underline">
               My bets →
             </Link>
             {low && (
@@ -146,15 +142,15 @@ function Account() {
                   startPractice();
                 }}
                 disabled={busy}
-                className="block font-medium text-brand-600 hover:underline"
+                className="block font-medium text-brand-400 hover:underline"
               >
                 Add $1,000 practice money
               </button>
             )}
-            <a href={explorerAddress(burner.publicKey)} target="_blank" rel="noreferrer" className="block font-mono text-xs text-zinc-500 hover:underline" data-testid="burner-address" title="Account address on Solana devnet">
+            <a href={explorerAddress(burner.publicKey)} target="_blank" rel="noreferrer" className="block font-mono text-xs text-zinc-500 hover:text-zinc-300 hover:underline" data-testid="burner-address" title="Account address on Solana devnet">
               {burner.publicKey.slice(0, 4)}…{burner.publicKey.slice(-4)} ↗
             </a>
-            <button onClick={endBurner} className="block text-xs text-zinc-500 hover:text-rose-500">
+            <button onClick={endBurner} className="block text-xs text-zinc-500 hover:text-zinc-200">
               Leave practice account
             </button>
           </div>
@@ -173,7 +169,7 @@ function Account() {
           startPractice();
         }}
         disabled={running}
-        className="h-9 rounded-lg bg-brand-600 px-3 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-80"
+        className="h-9 rounded-xl bg-brand-500 px-3.5 text-sm font-semibold text-white transition-colors hover:bg-brand-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-400 disabled:opacity-80"
         data-testid="header-play"
       >
         {running ? (
@@ -193,7 +189,7 @@ function Account() {
 export function Logo({ className = "h-7 w-7" }: { className?: string }) {
   return (
     <svg viewBox="0 0 32 32" className={className} aria-hidden>
-      <rect width="32" height="32" rx="8" className="fill-brand-600" />
+      <rect width="32" height="32" rx="8" className="fill-brand-500" />
       <path d="M5 20 C 10 20, 11 9, 16 9 S 22 20, 27 20" fill="none" stroke="white" strokeWidth="2.5" strokeLinecap="round" />
       <path d="M5 15 H27" stroke="white" strokeOpacity="0.45" strokeWidth="1.5" strokeDasharray="2 2.5" />
     </svg>

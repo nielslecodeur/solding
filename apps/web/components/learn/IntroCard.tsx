@@ -33,21 +33,21 @@ export function IntroCard() {
     window.dispatchEvent(new Event(EVENT));
   };
   return (
-    <div className="card relative flex flex-col gap-3 border-brand-400/40 bg-brand-50/60 p-4 pr-10 sm:flex-row sm:items-center dark:bg-brand-500/10" data-testid="intro-card">
-      <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-brand-600 text-lg font-bold text-white" aria-hidden>
+    <div className="relative flex flex-col gap-4 rounded-2xl border border-brand-500/30 bg-brand-500/10 p-4 pr-11 sm:flex-row sm:items-center sm:p-5 sm:pr-12" data-testid="intro-card">
+      <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-brand-500 font-mono text-lg font-bold text-white" aria-hidden>
         ?
       </div>
       <div className="min-w-0 flex-1 text-sm">
-        <div className="font-semibold">New here? Solding in one sentence:</div>
-        <p className="mt-0.5 text-zinc-600 dark:text-zinc-300">
+        <div className="font-semibold text-white">New here? Solding in one sentence:</div>
+        <p className="mt-1 leading-relaxed text-zinc-300 [&_b]:font-semibold [&_b]:text-white">
           Traders on Solana pay each other a small hourly fee called <b>funding</b>. You bet YES or NO on whether it runs hotter than
           normal. Play money, nothing to install.
         </p>
       </div>
-      <Link href="/learn" onClick={close} className="shrink-0 rounded-lg bg-brand-600 px-3 py-2 text-sm font-semibold text-white hover:bg-brand-700">
+      <Link href="/learn" onClick={close} className="inline-flex h-10 shrink-0 items-center justify-center rounded-xl bg-brand-500 px-4 text-sm font-semibold text-white transition-colors hover:bg-brand-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-400">
         How it works · 60 s
       </Link>
-      <button onClick={close} aria-label="Dismiss" className="absolute right-2 top-2 rounded p-1 text-zinc-400 hover:bg-zinc-200/60 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-white">
+      <button onClick={close} aria-label="Dismiss" className="absolute right-2 top-2 grid h-8 w-8 place-items-center rounded-lg text-zinc-500 transition-colors hover:bg-surface-2 hover:text-white focus-visible:outline-2 focus-visible:outline-brand-400">
         ✕
       </button>
     </div>

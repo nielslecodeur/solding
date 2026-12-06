@@ -17,8 +17,8 @@ export default async function LeaderboardPage() {
   return (
     <div className="space-y-6">
       <div className="max-w-2xl">
-        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Leaderboard</h1>
-        <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
+        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Leaderboard</h1>
+        <p className="mt-2 text-sm text-zinc-400">
           Who reads funding best. Ranked by profit across every Solding market: money taken out (cash-outs and winnings) plus what open
           bets are worth now, minus what was put in. Play money (devnet).
         </p>
@@ -29,15 +29,21 @@ export default async function LeaderboardPage() {
           {lb.warm ? (
             <>
               <div className="text-lg font-semibold">No bets yet</div>
-              <p className="mx-auto mt-2 max-w-md text-sm text-zinc-600 dark:text-zinc-400">The board is empty: place the first bet and take the top spot.</p>
-              <Link href="/#markets" className="mt-5 inline-block rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700">
+              <p className="mx-auto mt-2 max-w-md text-sm text-zinc-400">The board is empty: place the first bet and take the top spot.</p>
+              <Link
+                href="/#markets"
+                className="mt-5 inline-flex h-10 items-center rounded-xl bg-brand-500 px-4 text-sm font-semibold text-white transition-colors hover:bg-brand-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400 focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
+              >
                 Browse markets
               </Link>
             </>
           ) : (
             <>
-              <div className="text-lg font-semibold">Warming up…</div>
-              <p className="mx-auto mt-2 max-w-md text-sm text-zinc-600 dark:text-zinc-400">
+              <div className="inline-flex items-center gap-2 text-lg font-semibold">
+                <span aria-hidden className="h-2 w-2 animate-pulse rounded-full bg-mint motion-reduce:animate-none" />
+                Warming up…
+              </div>
+              <p className="mx-auto mt-2 max-w-md text-sm text-zinc-400">
                 We&apos;re counting every bet on every market. This takes up to a minute after a quiet spell; the page refreshes by itself.
               </p>
             </>
@@ -48,7 +54,7 @@ export default async function LeaderboardPage() {
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-500">
-        <span>
+        <span className="font-mono uppercase tracking-wider">
           {lb.markets} market{lb.markets === 1 ? "" : "s"} counted
           {!lb.warm && rows.length > 0 && " · still counting some recent bets…"}
         </span>

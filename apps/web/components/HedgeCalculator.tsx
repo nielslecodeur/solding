@@ -59,15 +59,16 @@ export function HedgeCalculator({ markets, rates, now }: Props) {
     return [...new Set(raw.map((x) => Math.round(x * 1000) / 1000))].sort((a, b) => a - b);
   }, [strike, currentApr]);
 
-  const sel = "mt-1 w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-900";
+  const sel =
+    "mt-1.5 w-full rounded-xl border border-line bg-surface-2 px-3 py-2 text-sm text-zinc-100 normal-case tracking-normal font-sans transition-colors hover:border-line-strong focus:border-brand-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-400/40";
   const tradeHref = market ? `/market/${market.id}?side=NO&amount=${Math.ceil(cost)}` : null;
 
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-[320px_minmax(0,1fr)]">
       <div className="card space-y-4 p-5">
-        <div className="text-sm font-semibold">Your carry position</div>
+        <div className="label-mono">Your carry position</div>
         <div className="grid grid-cols-2 gap-3">
-          <label className="text-xs font-medium text-zinc-500">
+          <label className="label-mono block">
             Venue
             <select className={sel} value={venue} onChange={(e) => setVenue(e.target.value as Venue)}>
               {VENUES.map((v) => (
@@ -77,7 +78,7 @@ export function HedgeCalculator({ markets, rates, now }: Props) {
               ))}
             </select>
           </label>
-          <label className="text-xs font-medium text-zinc-500">
+          <label className="label-mono block">
             Asset
             <select className={sel} value={asset} onChange={(e) => setAsset(e.target.value as Asset)}>
               {ASSETS.map((a) => (
@@ -86,7 +87,7 @@ export function HedgeCalculator({ markets, rates, now }: Props) {
             </select>
           </label>
         </div>
-        <label className="block text-xs font-medium text-zinc-500">
+        <label className="label-mono block">
           Short perp notional (USD)
           <input
             inputMode="numeric"
@@ -96,28 +97,28 @@ export function HedgeCalculator({ markets, rates, now }: Props) {
           />
         </label>
         <div>
-          <div className="text-xs font-medium text-zinc-500">Window</div>
+          <div className="label-mono">Window</div>
           <Seg options={WINDOWS.map((w) => [`${w}h`, w])} value={hours} onChange={setHours} />
         </div>
         <div>
-          <div className="text-xs font-medium text-zinc-500">Protect funding below</div>
+          <div className="label-mono">Protect funding below</div>
           <Seg options={STRIKES.map((k) => [strikePct(k), k])} value={strike} onChange={setStrike} />
         </div>
-        <div className="num rounded-lg bg-zinc-50 p-3 text-xs text-zinc-600 dark:bg-zinc-800/60 dark:text-zinc-400">
-          {asset} funding on {VENUE_LABEL[venue]} now: <b className="text-zinc-900 dark:text-zinc-100">{pct(currentApr, 2)} APR</b>
+        <div className="num rounded-xl border border-line bg-surface-2 p-3 text-xs leading-relaxed text-zinc-400">
+          {asset} funding on {VENUE_LABEL[venue]} now: <b className="font-semibold text-zinc-100">{pct(currentApr, 2)} APR</b>
           <br />
-          Expected income over {hours}h at that rate: <b className="text-zinc-900 dark:text-zinc-100">{usd(expectedIncome, 2)}</b>
+          Expected income over {hours}h at that rate: <b className="font-semibold text-mint">{usd(expectedIncome, 2)}</b>
         </div>
       </div>
 
       <div className="min-w-0 space-y-6">
         <div className="card p-5">
-          <div className="text-xs font-medium uppercase tracking-wide text-zinc-500">Your hedge</div>
-          <div className="mt-2 text-xl font-semibold sm:text-2xl">
-            Buy <span className="num text-rose-600 dark:text-rose-400">{shares.toFixed(2)} NO</span> on “{asset} {VENUE_LABEL[venue]} {hours}h TWAP &gt;{" "}
+          <div className="label-mono">Your hedge</div>
+          <div className="mt-2 text-xl font-semibold tracking-tight sm:text-2xl">
+            Buy <span className="num text-no">{shares.toFixed(2)} NO</span> on “{asset} {VENUE_LABEL[venue]} {hours}h TWAP &gt;{" "}
             {strikePct(strike)}”
           </div>
-          <div className="num mt-3 grid grid-cols-2 gap-4 sm:grid-cols-4">
+          <div className="num mt-5 grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-line bg-line sm:grid-cols-4">
             <Mini label="NO price" value={cents(noPrice)} sub={market ? "live pm-AMM quote" : "indicative"} />
             <Mini label="Cost" value={usd(cost, 2)} sub={expectedIncome > 0 ? `${((cost / expectedIncome) * 100).toFixed(0)}% of expected income` : "premium"} />
             <Mini label="Pays if TWAP ≤ strike" value={usd(shares, 2)} sub={`= ${pct(sizingApr, 0)} APR on notional`} />
@@ -131,16 +132,19 @@ export function HedgeCalculator({ markets, rates, now }: Props) {
           )}
           <div className="mt-4 flex flex-wrap items-center gap-3">
             {tradeHref ? (
-              <Link href={tradeHref} className="rounded-lg bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700">
+              <Link
+                href={tradeHref}
+                className="inline-flex h-10 items-center rounded-xl bg-brand-500 px-4 text-sm font-semibold text-white transition-colors hover:bg-brand-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400 focus-visible:ring-offset-2 focus-visible:ring-offset-ink"
+              >
                 Buy NO for {usd(Math.ceil(cost))} →
               </Link>
             ) : (
-              <span className="rounded-lg bg-zinc-100 px-3 py-2 text-sm text-zinc-500 dark:bg-zinc-800">
+              <span className="rounded-xl border border-line bg-surface-2 px-3 py-2 text-sm text-zinc-400">
                 No open market for this combination yet — the keeper lists new windows as they come up.
               </span>
             )}
             {market && (
-              <span className="text-xs text-zinc-500">
+              <span className="font-mono text-xs text-zinc-500">
                 {market.windowStart > now ? `window starts in ${duration(market.windowStart - now)}` : `window ends in ${duration(market.windowEnd - now)}`}
               </span>
             )}
@@ -148,41 +152,44 @@ export function HedgeCalculator({ markets, rates, now }: Props) {
         </div>
 
         <div className="card overflow-x-auto">
-          <div className="border-b border-zinc-200 px-5 py-3 dark:border-zinc-800">
+          <div className="border-b border-line px-5 py-4">
             <div className="font-semibold">Payoff over the {hours}h window</div>
             <div className="text-xs text-zinc-500">Funding income on {usd(N)} short, with and without the hedge (premium included).</div>
           </div>
           <table className="num w-full min-w-[520px] text-sm">
             <thead>
-              <tr className="text-right text-xs text-zinc-500">
-                <th className="px-5 py-2 text-left font-medium">Funding TWAP</th>
-                <th className="px-5 py-2 font-medium">Unhedged</th>
-                <th className="px-5 py-2 font-medium">NO payout</th>
-                <th className="px-5 py-2 font-medium">Hedged</th>
+              <tr className="label-mono border-b border-line text-right">
+                <th className="px-5 py-3 text-left font-medium">Funding TWAP</th>
+                <th className="px-5 py-3 font-medium">Unhedged</th>
+                <th className="px-5 py-3 font-medium">NO payout</th>
+                <th className="px-5 py-3 font-medium">Hedged</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800/70">
+            <tbody className="divide-y divide-line">
               {scenarios.map((t) => {
                 const income = N * t * yearFrac;
                 const payout = t <= strike + 1e-12 ? shares : 0;
                 const hedged = income + payout - cost;
                 const isNow = Math.abs(t - Math.round(currentApr * 1000) / 1000) < 1e-9;
                 return (
-                  <tr key={t} className={`text-right ${isNow ? "bg-brand-50/60 dark:bg-brand-500/10" : ""}`}>
-                    <td className="px-5 py-2 text-left">
+                  <tr
+                    key={t}
+                    className={`text-right ${isNow ? "bg-brand-500/10" : "hover:bg-surface-2"}`}
+                  >
+                    <td className={`px-5 py-2.5 text-left text-zinc-200 ${isNow ? "shadow-[inset_3px_0_0_var(--color-brand-500)]" : ""}`}>
                       {pct(t, 1)} APR
-                      {isNow && <span className="ml-2 text-xs text-brand-600 dark:text-brand-400">≈ now</span>}
-                      {Math.abs(t - strike) < 1e-9 && <span className="ml-2 text-xs text-zinc-500">= strike</span>}
+                      {isNow && <span className="ml-2 font-mono text-[11px] uppercase tracking-wider text-brand-400">≈ now</span>}
+                      {Math.abs(t - strike) < 1e-9 && <span className="ml-2 font-mono text-[11px] uppercase tracking-wider text-zinc-500">= strike</span>}
                     </td>
-                    <td className={`px-5 py-2 ${income < 0 ? "text-rose-600 dark:text-rose-400" : ""}`}>{usd(income, 2)}</td>
-                    <td className="px-5 py-2 text-zinc-500">{payout ? usd(payout, 2) : "—"}</td>
-                    <td className={`px-5 py-2 font-semibold ${hedged < 0 ? "text-rose-600 dark:text-rose-400" : ""}`}>{usd(hedged, 2)}</td>
+                    <td className={`px-5 py-2.5 ${income < 0 ? "text-no" : "text-zinc-300"}`}>{usd(income, 2)}</td>
+                    <td className="px-5 py-2.5 text-zinc-500">{payout ? usd(payout, 2) : "—"}</td>
+                    <td className={`px-5 py-2.5 font-semibold ${hedged < 0 ? "text-no" : "text-zinc-100"}`}>{usd(hedged, 2)}</td>
                   </tr>
                 );
               })}
             </tbody>
           </table>
-          <p className="px-5 py-3 text-xs text-zinc-500">
+          <p className="border-t border-line px-5 py-3 text-xs text-zinc-500">
             Shares ≈ notional × strike APR × {hours}/8,760. Cost at the current NO price, before price impact. Funding paid hourly by the venue;
             the NO share settles once, at resolution.
           </p>
@@ -194,13 +201,14 @@ export function HedgeCalculator({ markets, rates, now }: Props) {
 
 function Seg<T extends number>({ options, value, onChange }: { options: [string, T][]; value: T; onChange: (v: T) => void }) {
   return (
-    <div className="mt-1 flex overflow-hidden rounded-lg border border-zinc-300 dark:border-zinc-700">
+    <div className="mt-1.5 flex gap-1 rounded-xl border border-line bg-surface-2 p-1">
       {options.map(([label, v]) => (
         <button
           key={label}
           onClick={() => onChange(v)}
-          className={`num flex-1 py-1.5 text-sm ${
-            v === value ? "bg-zinc-900 font-semibold text-white dark:bg-white dark:text-zinc-900" : "hover:bg-zinc-100 dark:hover:bg-zinc-800"
+          aria-pressed={v === value}
+          className={`num flex-1 rounded-lg py-1.5 font-mono text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400 ${
+            v === value ? "bg-white font-semibold text-ink" : "text-zinc-400 hover:bg-white/5 hover:text-zinc-100"
           }`}
         >
           {label}
@@ -212,10 +220,10 @@ function Seg<T extends number>({ options, value, onChange }: { options: [string,
 
 function Mini({ label, value, sub }: { label: string; value: string; sub: string }) {
   return (
-    <div>
-      <div className="text-xs text-zinc-500">{label}</div>
-      <div className="text-lg font-semibold">{value}</div>
-      <div className="text-[11px] text-zinc-500">{sub}</div>
+    <div className="bg-surface px-3.5 py-3">
+      <div className="label-mono">{label}</div>
+      <div className="mt-1 text-xl font-semibold tracking-tight text-zinc-100">{value}</div>
+      <div className="mt-0.5 text-[11px] text-zinc-500">{sub}</div>
     </div>
   );
 }

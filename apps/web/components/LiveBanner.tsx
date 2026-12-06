@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 import type { MarketView } from "@/lib/data";
 import { aprPct, inWords, strikeLine, windowWords } from "@/lib/format";
 import { LocalTime } from "./LocalTime";
@@ -34,18 +35,23 @@ export function LiveBanner({
   if (r) {
     const yes = r.outcome === "YES";
     return (
-      <Box tone={yes ? "green" : "red"} testId="live-banner">
-        <div className="text-2xl font-bold sm:text-3xl">
-          Result: {yes ? "YES" : "NO"}
-          <span className="ml-2 text-base font-medium sm:text-lg">
+      <Box tone={yes ? "yes" : "no"} testId="live-banner" hero>
+        <div className="text-4xl font-semibold tracking-tight text-white sm:text-6xl">
+          Result: <span className={yes ? "text-yes" : "text-no"}>{yes ? "YES" : "NO"}</span>
+          <span className="mt-3 block text-lg font-normal tracking-normal text-zinc-300 sm:text-xl">
             {r.outcome === "INVALID"
               ? "— not enough funding data was published (under 80 % of the hours), so NO by rule"
               : `— funding averaged ${aprPct(r.twapApr)}`}
           </span>
         </div>
-        <div className="mt-1 text-sm opacity-90">
-          {yes ? "Above" : "Not above"} {line}: {yes ? "YES" : "NO"} shares pay $1 each, {yes ? "NO" : "YES"} shares pay $0.{" "}
-          <Link href={`/proofs#${s.id}`} className="font-semibold underline underline-offset-2">
+        <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-3 text-sm text-zinc-400">
+          <span>
+            {yes ? "Above" : "Not above"} {line}: {yes ? "YES" : "NO"} shares pay $1 each, {yes ? "NO" : "YES"} shares pay $0.
+          </span>
+          <Link
+            href={`/proofs#${s.id}`}
+            className="inline-flex h-10 items-center rounded-xl bg-white px-4 font-semibold text-black transition-colors hover:bg-zinc-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400"
+          >
             See the proof →
           </Link>
         </div>
@@ -57,15 +63,16 @@ export function LiveBanner({
     const lead = currentApr === null ? null : currentApr > s.strikeApr ? "YES" : "NO";
     return (
       <Box tone="brand" testId="live-banner">
-        <div className="text-lg font-semibold">
-          Trading closes in {inWords(m.tradingEndsAt - now)} — the {wAdj} average starts then
+        <div className="text-xl font-semibold tracking-tight text-white sm:text-2xl">
+          Trading closes in <span className="num text-brand-400">{inWords(m.tradingEndsAt - now)}</span> — the {wAdj} average starts then
         </div>
-        <div className="mt-1 text-sm opacity-90">
-          Closes <LocalTime ts={m.tradingEndsAt} />, result after <LocalTime ts={s.windowEnd} />.
+        <div className="mt-2 text-sm text-zinc-400">
+          Closes <LocalTime ts={m.tradingEndsAt} className="text-zinc-200" />, result after <LocalTime ts={s.windowEnd} className="text-zinc-200" />.
           {lead && currentApr !== null && (
             <>
               {" "}
-              If funding stayed where it is right now ({aprPct(currentApr)}), <b>{lead}</b> would win.
+              If funding stayed where it is right now (<span className="num text-zinc-200">{aprPct(currentApr)}</span>),{" "}
+              <b className={lead === "YES" ? "text-yes" : "text-no"}>{lead}</b> would win.
             </>
           )}
         </div>
@@ -77,32 +84,35 @@ export function LiveBanner({
     const left = inWords(s.windowEnd - now);
     if (runningAvg === null)
       return (
-        <Box tone="amber" testId="live-banner">
-          <div className="text-lg font-semibold">The {wAdj} average has started · {left} left</div>
-          <div className="mt-1 text-sm opacity-90">The first hourly funding payment lands within the hour. Trading is closed.</div>
+        <Box tone="neutral" testId="live-banner" live>
+          <div className="text-xl font-semibold tracking-tight text-white sm:text-2xl">
+            The {wAdj} average has started · <span className="num">{left}</span> left
+          </div>
+          <div className="mt-2 text-sm text-zinc-400">The first hourly funding payment lands within the hour. Trading is closed.</div>
         </Box>
       );
     const lead = runningAvg > s.strikeApr ? "YES" : "NO";
     return (
-      <Box tone={lead === "YES" ? "green" : "red"} testId="live-banner">
-        <div className="text-lg font-semibold sm:text-xl">
-          Right now {lead} is winning: {aprPct(runningAvg)} vs {line} · {left} left
+      <Box tone={lead === "YES" ? "yes" : "no"} testId="live-banner" live>
+        <div className="text-xl font-semibold tracking-tight text-white sm:text-3xl">
+          Right now <span className={lead === "YES" ? "text-yes" : "text-no"}>{lead}</span> is winning:{" "}
+          <span className="num">{aprPct(runningAvg)}</span> vs {line} · <span className="num">{left}</span> left
         </div>
-        <div className="mt-1 text-sm opacity-90">
+        <div className="mt-2 text-sm text-zinc-400">
           Average of the {hoursSettled} hourly payment{hoursSettled === 1 ? "" : "s"} so far. It can still change until{" "}
-          <LocalTime ts={s.windowEnd} />. Trading is closed.
+          <LocalTime ts={s.windowEnd} className="text-zinc-200" />. Trading is closed.
         </div>
       </Box>
     );
   }
 
   return (
-    <Box tone="amber" testId="live-banner">
-      <div className="text-lg font-semibold">The {w} are over — the result is being posted</div>
-      <div className="mt-1 text-sm opacity-90">
+    <Box tone="neutral" testId="live-banner" live>
+      <div className="text-xl font-semibold tracking-tight text-white sm:text-2xl">The {w} are over — the result is being posted</div>
+      <div className="mt-2 text-sm text-zinc-400">
         {runningAvg !== null && (
           <>
-            Funding averaged about {aprPct(runningAvg)} ({runningAvg > s.strikeApr ? "YES" : "NO"} so far).{" "}
+            Funding averaged about <span className="num text-zinc-200">{aprPct(runningAvg)}</span> ({runningAvg > s.strikeApr ? "YES" : "NO"} so far).{" "}
           </>
         )}
         Results go on-chain a few minutes after the end, with a public proof.
@@ -111,16 +121,37 @@ export function LiveBanner({
   );
 }
 
-function Box({ tone, children, testId }: { tone: "green" | "red" | "amber" | "brand"; children: React.ReactNode; testId?: string }) {
-  const tones = {
-    green: "border-emerald-300 bg-emerald-50 text-emerald-900 dark:border-emerald-500/40 dark:bg-emerald-500/10 dark:text-emerald-100",
-    red: "border-rose-300 bg-rose-50 text-rose-900 dark:border-rose-500/40 dark:bg-rose-500/10 dark:text-rose-100",
-    amber: "border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-100",
-    brand: "border-brand-400/50 bg-brand-50 text-brand-700 dark:border-brand-500/40 dark:bg-brand-500/10 dark:text-brand-100",
-  };
+type Tone = "yes" | "no" | "brand" | "neutral";
+
+const TONE: Record<Tone, { border: string; glow: string; dots: string }> = {
+  yes: { border: "border-yes/30", glow: "from-yes/10", dots: "dot-grid" },
+  no: {
+    border: "border-no-mark/40",
+    glow: "from-no-mark/10",
+    dots: "bg-[radial-gradient(var(--color-no-mark)_1px,transparent_1.2px)] bg-[length:6px_6px]",
+  },
+  brand: { border: "border-brand-500/35", glow: "from-brand-500/10", dots: "dot-grid-purple" },
+  neutral: { border: "border-line-strong", glow: "from-white/[0.03]", dots: "" },
+};
+
+/** Banner frame: dark card, tinted border + soft top glow, dot-matrix frame (strong on the resolved hero). */
+function Box({ tone, children, testId, hero, live }: { tone: Tone; children: ReactNode; testId?: string; hero?: boolean; live?: boolean }) {
+  const t = TONE[tone];
   return (
-    <div className={`rounded-xl border px-4 py-3 sm:px-5 ${tones[tone]}`} data-testid={testId} role="status">
-      {children}
+    <div
+      className={`relative overflow-hidden rounded-2xl border bg-surface ${t.border} ${hero ? "px-6 py-9 sm:px-10 sm:py-12" : "px-5 py-5 sm:px-6"}`}
+      data-testid={testId}
+      role="status"
+    >
+      <div aria-hidden className={`pointer-events-none absolute inset-0 bg-gradient-to-b to-transparent ${t.glow}`} />
+      {t.dots && <div aria-hidden className={`pointer-events-none absolute inset-0 mask-frame ${t.dots} ${hero ? "opacity-70" : "opacity-25"}`} />}
+      {live && (
+        <span aria-hidden className="absolute right-5 top-5 flex h-2 w-2">
+          <span className="absolute inline-flex h-full w-full rounded-full bg-mint opacity-60 motion-safe:animate-ping" />
+          <span className="relative inline-flex h-2 w-2 rounded-full bg-mint" />
+        </span>
+      )}
+      <div className={`relative ${live ? "pr-6" : ""}`}>{children}</div>
     </div>
   );
 }

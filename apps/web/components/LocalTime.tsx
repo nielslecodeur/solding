@@ -26,5 +26,5 @@ export function YourTime() {
     () => true,
     () => false,
   );
-  return <span className="text-zinc-400">{client ? " your time" : ""}</span>;
+  return <span className="text-zinc-500">{client ? " your time" : ""}</span>;
 }
