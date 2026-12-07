@@ -8,7 +8,8 @@
 
 Solo entry to the Solana Foundation
 [Perps & Prediction Markets hackathon](https://hackathons.solana.com/hackathons/perps-and-prediction-markets)
-(December 2026). Runs on Solana **devnet with play money** (mUSDC). Nothing real is at stake.
+(December 2026). Built from scratch during the hackathon (first commit 2026-12-05). Runs on Solana **devnet with play
+money** (mUSDC). Nothing real is at stake.
 
 ![Solding home page: live Phoenix funding gauges for SOL, BTC and ETH-PERP next to the hero "Funding moves. Your PnL shouldn't."](docs/img/home.png)
 
@@ -241,6 +242,7 @@ From [docs/ROADMAP.md](docs/ROADMAP.md):
 - [Phoenix](https://phoenix.trade) public perps API (funding history, market stats, trader state).
 - Pacifica and Hyperliquid public APIs (comparison data).
 - `@solana/web3.js`, `@solana/spl-token`, Solana wallet-adapter (+ Solana Mobile Wallet Adapter), SPL Memo.
+- [Helius](https://helius.dev) devnet RPC (keeper on GitHub Actions and the web app's server-side RPC).
 - Next.js, Tailwind CSS, Vercel, GitHub Actions.
 
 ## Author
