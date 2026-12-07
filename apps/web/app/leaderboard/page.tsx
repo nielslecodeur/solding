@@ -29,6 +29,9 @@ export default async function LeaderboardPage() {
           Who reads funding best. Ranked by profit across every Solding market: money taken out (cash-outs and winnings) plus what open
           bets are worth now, minus what was put in. Play money (devnet).
         </p>
+        <Link href="/stats" className="mt-2 inline-flex min-h-11 items-center text-sm font-medium text-brand-400 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400 sm:min-h-0">
+          See live stats →
+        </Link>
       </div>
 
       {rows.length === 0 ? (

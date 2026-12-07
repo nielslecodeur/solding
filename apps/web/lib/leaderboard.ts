@@ -14,8 +14,9 @@ import { connection } from "./server/chain";
 import type { BetMarket, LedgerEntry, LedgerResponse } from "./positions";
 
 /** Devnet SOL sponsor for practice accounts (never trades, excluded anyway). */
-const SPONSOR = "G327LiVJSqWVcPzSJiNH9ra5a7rDUxe13FsfgENx9RK3";
-const EXCLUDED = new Set([KEEPER_AUTHORITY, SPONSOR]);
+export const SPONSOR = "G327LiVJSqWVcPzSJiNH9ra5a7rDUxe13FsfgENx9RK3";
+/** Never counted as traders (leaderboard, /stats). */
+export const EXCLUDED = new Set([KEEPER_AUTHORITY, SPONSOR]);
 
 const REFRESH_MS = 60_000;
 const WARMUP_REFRESH_MS = 5_000;
@@ -62,6 +63,8 @@ const seen = new Set<string>();
 const pending = new Map<string, { market: string; slot: number }>();
 /** trader -> market -> entry */
 const ledger = new Map<string, Map<string, LedgerEntry>>();
+/** Every counted swap / claim, one per transaction (for /stats: volume, trades per day). Append-only. */
+const activity: Activity[] = [];
 let updatedAt: number | null = null;
 
 function needsListing(s: Scan, now: number): boolean {
@@ -104,6 +107,7 @@ function apply(tx: ParsedTransactionWithMeta | null, m: BetMarket) {
   if (swap) e.trades += 1;
   e.lastTs = Math.max(e.lastTs, tx.blockTime ?? 0);
   byMarket.set(m.address, e);
+  activity.push({ ts: tx.blockTime ?? 0, trader: signer, market: m.address, usdc, kind: swap ? "swap" : "claim" });
 }
 
 async function pool<T>(items: T[], n: number, fn: (x: T) => Promise<void>) {
@@ -174,6 +178,24 @@ async function refresh(waitMs: number): Promise<void> {
 export const ledgerSettled = () => inflight;
 
 // ---------- public API ----------
+
+/** One counted transaction by a trader (keeper and sponsor excluded). */
+export interface Activity {
+  /** Block time, unix seconds (0 if unknown). */
+  ts: number;
+  trader: string;
+  /** pm-AMM market account. */
+  market: string;
+  /** Trader's mUSDC change in this tx: < 0 paid (buy), > 0 received (sell or claim). */
+  usdc: number;
+  kind: "swap" | "claim";
+}
+
+/** Every counted swap / claim so far (same scan and refresh as the leaderboard; /stats). */
+export async function ledgerActivity(waitMs = 4000): Promise<{ warm: boolean; updatedAt: number | null; markets: number; events: Activity[] }> {
+  await refresh(waitMs);
+  return { warm: isWarm(), updatedAt, markets: scans.size, events: activity.slice() };
+}
 
 /** One trader's ledger entries (for "My bets"). */
 export async function ledgerFor(owner: string, waitMs = 2500): Promise<LedgerResponse> {

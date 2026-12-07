@@ -50,6 +50,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               <Link href="/proofs" className="inline-flex min-h-11 items-center transition-colors hover:text-white sm:min-h-0">
                 Proofs
               </Link>
+              <Link href="/stats" className="inline-flex min-h-11 items-center transition-colors hover:text-white sm:min-h-0">
+                Stats
+              </Link>
               <a href="https://github.com/nielslecodeur/solding" className="inline-flex min-h-11 items-center transition-colors hover:text-white sm:min-h-0" target="_blank" rel="noreferrer">
                 GitHub
               </a>

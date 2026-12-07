@@ -145,13 +145,17 @@ Paste into Google Forms or Tally. 8 questions, about 3 minutes. Questions 1 to 7
 
 ### Metrics to report in the submission
 
-Report only measured numbers, with the date and time you read them.
+Report only measured numbers, with the date and time you read them. All of them are on **/stats**
+(https://solding.vercel.app/stats), recounted every minute from Solana devnet; each tile links to where it can be
+checked. Wait until the "Still counting some recent trades…" note is gone (numbers marked ≥ are lower bounds) before copying a number.
 
 | Metric | Where to read it |
 |---|---|
-| **Testers** | Rows on **/leaderboard** (accounts with at least one trade; market maker and Solding's own accounts excluded). Report form responses separately. |
-| **Trades** | Sum of the **Bets** column on /leaderboard (markets entered per account, so a lower bound on individual trades). The exact trade count is computed in `apps/web/lib/leaderboard.ts` (`trades`) but not shown on the page. |
-| **Settled markets** | The counter on **/proofs** ("N resolved markets · x YES · y NO"), each with a matching sha256 proof. |
+| **Traders** | "Traders" tile on /stats: wallets with at least one trade, keeper and sponsor excluded. Same as the row count on /leaderboard. Report form responses separately. |
+| **Trades / volume** | "Trades" and "Volume traded" tiles on /stats (YES / NO buys and sells; collecting a payout is not a trade). Volume is play money (mUSDC). |
+| **Markets** | "Markets created", "Markets settled" (YES / NO split, proofs matching their memo) and "Open now" on /stats. Settlements match the counter on **/proofs**. |
+| **Practice accounts** | "Practice accounts funded" on /stats: unique wallets funded by our sponsor (memo `solding:sponsor:v1` / `solding:sponsor:musdc:v1`). |
+| **Activity over time** | "Trades per day (UTC)" chart on /stats ("Show as table" for the exact numbers). |
 
 Also worth one line if there is enough data: share of testers who could answer question 5 correctly, and the median
 of question 7. Do not round up, extrapolate or quote testimonials without permission.

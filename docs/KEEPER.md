@@ -87,11 +87,17 @@ from there, so only one copy of web3.js exists).
 
 ## Schedule
 
-Windows Scheduled Task **`Solding-Keeper`**, current user, no admin: runs `scripts/run-tick.cmd` every hour at
-**:07** (local time; Paris is a whole-hour offset, so it is also :07 UTC), for 30 days, with "start when
-available" (a missed run happens on wake) and "wake to run" (only if Windows allows wake timers). It runs
-through `conhost --headless`, so no window appears. Output is appended to `packages/keeper/logs/tick.log`
-(gitignored). A lock file (`logs/tick.lock`, taken over after 45 min) prevents overlapping runs.
+Since 2026-12-06 the keeper runs on **GitHub Actions** ([`.github/workflows/keeper.yml`](../.github/workflows/keeper.yml)):
+one `tick` per run, then the bot commits `packages/keeper/data` (markets, resolutions, samples, faucet log) so the
+next run starts from it. Secrets: `KEEPER_KEY` (devnet keeper keypair) and `RPC_URL` (Helius devnet). Runs share a
+concurrency group, so two never overlap.
+
+Triggers: crons at :07 and :37 (the second is a backup) plus `workflow_dispatch`. GitHub's scheduled runs proved
+unreliable (none for hours at a time), so a backup dispatcher also calls `gh workflow run keeper` every hour at :08
+(a Windows task `Solding-Keeper-Dispatch` on the builder's machine). Ticks are idempotent, so extra runs are harmless.
+
+The original local runner (Windows task `Solding-Keeper` running `scripts/run-tick.cmd`, described below) is kept
+**disabled**: two keepers writing separate records would diverge.
 
 **Network loss.** Each tick first waits for the RPC to answer, for up to 20 min (backoff 5 s → 60 s), then
 retries every RPC/venue call on 429 / network errors (5 tries, backoff 2–30 s). Each step (one market's
@@ -100,7 +106,7 @@ still due. Observed on 2026-12-05: wifi lost ~15:30–17:15Z, the 16:07Z and 17:
 failed`), and the 17:19Z run caught up (two resolutions, one redeem) with nothing duplicated. The 20 min wait
 was added after that outage.
 
-S4U ("run whether logged on or not") needs admin on this machine, so the task is **Interactive**: it runs only
+Local runner (disabled): S4U ("run whether logged on or not") needs admin on this machine, so the task was **Interactive**: it runs only
 while the user is logged on, and not while the laptop sleeps unless a wake timer fires. A missed hour is
 caught up by the next run: creation has a margin (lead 24 h / 6 h, min. 3 h / 1 h of trading) and resolution
 has no deadline.
