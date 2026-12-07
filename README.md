@@ -249,4 +249,4 @@ From [docs/ROADMAP.md](docs/ROADMAP.md):
 
 Built solo by Niels ([@nielslecodeur](https://github.com/nielslecodeur)).
 
-License: TBD.
+License: [MIT](LICENSE). Spark's copied helpers keep their own MIT notice.
