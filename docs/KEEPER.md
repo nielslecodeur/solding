@@ -92,9 +92,10 @@ one `tick` per run, then the bot commits `packages/keeper/data` (markets, resolu
 next run starts from it. Secrets: `KEEPER_KEY` (devnet keeper keypair) and `RPC_URL` (Helius devnet). Runs share a
 concurrency group, so two never overlap.
 
-Triggers: crons at :07 and :37 (the second is a backup) plus `workflow_dispatch`. GitHub's scheduled runs proved
-unreliable (none for hours at a time), so a backup dispatcher also calls `gh workflow run keeper` every hour at :08
-(a Windows task `Solding-Keeper-Dispatch` on the builder's machine). Ticks are idempotent, so extra runs are harmless.
+Triggers: each run stays up ~5 h and ticks every hour at :07, committing after each tick, then dispatches the next
+run itself (GITHUB_TOKEN may start workflow_dispatch runs; it skips this if another run is already waiting, so there
+is only one chain). The :07 / :37 crons only restart the chain if it breaks; GitHub's scheduled runs proved
+unreliable (none for hours at a time). Set the repo variable `KEEPER_CHAIN=off` to stop the chain.
 
 The original local runner (Windows task `Solding-Keeper` running `scripts/run-tick.cmd`, described below) is kept
 **disabled**: two keepers writing separate records would diverge.

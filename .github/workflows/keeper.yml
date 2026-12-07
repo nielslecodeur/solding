@@ -1,16 +1,19 @@
-# Solding keeper: one idempotent tick every hour (devnet only), then commit the keeper's records
-# (packages/keeper/data: markets.json, resolutions/, samples/, faucet.json) so the next run starts from them.
+# Solding keeper (devnet only). Each run stays up ~5 h and ticks every hour at :07, committing the keeper's records
+# (packages/keeper/data: markets.json, resolutions/, samples/, faucet.json) after each tick, then dispatches the next
+# run itself, so the keeper never depends on GitHub's unreliable schedules or on anyone's machine. The crons below are
+# only a fallback to restart the chain if it ever breaks. Set the repo variable KEEPER_CHAIN=off to stop chaining.
 # Secrets: KEEPER_KEY = devnet keeper keypair (JSON array, devnet play money only); RPC_URL = optional devnet RPC.
 name: keeper
 
 on:
   schedule:
     - cron: "7 * * * *"
-    - cron: "37 * * * *" # backup: GitHub sometimes skips scheduled runs; ticks are idempotent
+    - cron: "37 * * * *"
   workflow_dispatch:
 
 permissions:
   contents: write
+  actions: write # to dispatch the next run (workflow_dispatch from GITHUB_TOKEN is allowed to start a run)
 
 concurrency:
   group: keeper
@@ -19,7 +22,7 @@ concurrency:
 jobs:
   tick:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 350
     steps:
       - uses: actions/checkout@v4
 
@@ -42,23 +45,42 @@ jobs:
           printf '%s' "$KEEPER_KEY" > "$RUNNER_TEMP/keys/devnet-keeper.json"
           chmod 600 "$RUNNER_TEMP/keys/devnet-keeper.json"
 
-      - name: Tick
-        working-directory: packages/keeper
+      - name: Ticks (hourly at :07 for ~5 h)
         env:
           SOLDING_KEY_DIR: ${{ runner.temp }}/keys
           RPC_URL: ${{ secrets.RPC_URL }}
         run: |
           [ -n "$RPC_URL" ] || unset RPC_URL
-          npx tsx src/cli.ts tick
-
-      - name: Commit keeper records
-        if: always()
-        run: |
-          rm -f "$RUNNER_TEMP/keys/devnet-keeper.json"
-          git add packages/keeper/data
-          git diff --cached --quiet && { echo "nothing to commit"; exit 0; }
           git config user.name "solding-keeper[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -q -m "keeper: tick $(date -u +%Y-%m-%dT%H:%MZ)"
-          for i in 1 2 3; do git pull -q --rebase origin main && git push -q origin HEAD:main && exit 0; sleep 5; done
-          exit 1
+          commit() {
+            git add packages/keeper/data
+            git diff --cached --quiet && { echo "nothing to commit"; return 0; }
+            git commit -q -m "keeper: tick $(date -u +%Y-%m-%dT%H:%MZ)"
+            for i in 1 2 3; do git pull -q --rebase origin main && git push -q origin HEAD:main && return 0; sleep 5; done
+            echo "push failed"
+          }
+          start=$(date +%s)
+          while :; do
+            git pull -q --rebase origin main || true
+            (cd packages/keeper && npx tsx src/cli.ts tick) || echo "tick failed (next one retries)"
+            commit
+            now=$(date +%s)
+            next=$(( now / 3600 * 3600 + 420 )); [ $next -le $(( now + 120 )) ] && next=$(( next + 3600 ))
+            [ $(( next - start )) -gt 18000 ] && break
+            echo "next tick at $(date -u -d @$next +%H:%MZ)"; sleep $(( next - now ))
+          done
+
+      - name: Remove key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/keys/devnet-keeper.json"
+
+      - name: Dispatch the next run
+        if: always() && vars.KEEPER_CHAIN != 'off'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          waiting=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow keeper.yml --limit 20 --json databaseId,status \
+            -q "[.[] | select(.databaseId != ${{ github.run_id }}) | select(.status == \"queued\" or .status == \"pending\" or .status == \"waiting\" or .status == \"requested\")] | length")
+          if [ "${waiting:-0}" -gt 0 ]; then echo "a run is already waiting: it continues the chain"; exit 0; fi
+          gh workflow run keeper.yml --repo "$GITHUB_REPOSITORY" --ref main && echo "next run dispatched"
