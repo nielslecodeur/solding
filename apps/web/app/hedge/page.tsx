@@ -1,11 +1,18 @@
 import type { Metadata } from "next";
+import { socialMeta } from "@/lib/share";
 import Link from "next/link";
 import { data } from "@/lib/data";
 import { HedgeCalculator, type HedgeMarket, type PerpSide } from "@/components/HedgeCalculator";
 import { FundingCheck } from "@/components/phoenix/FundingCheck";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "My funding" };
+const DESCRIPTION =
+  "See what funding costs your SOL-PERP, BTC-PERP or ETH-PERP position on Phoenix, then lock the next 6 or 24 hours with one YES or NO. Solana devnet, play money.";
+export const metadata: Metadata = {
+  title: "My funding",
+  description: DESCRIPTION,
+  ...socialMeta({ title: "My funding: what does funding cost your Phoenix perp?", description: DESCRIPTION, path: "/hedge" }),
+};
 
 export default async function HedgePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const sp = await searchParams;

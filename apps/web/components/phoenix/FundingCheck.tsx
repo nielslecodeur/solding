@@ -119,7 +119,7 @@ export function FundingCheck({ compact = false }: { compact?: boolean }) {
 
       {wallet && (
         <details className="group mt-5 border-t border-line pt-3 text-xs text-zinc-500">
-          <summary className="label-mono cursor-pointer select-none list-none hover:text-zinc-300">
+          <summary className="label-mono flex min-h-11 cursor-pointer select-none list-none items-center gap-1 hover:text-zinc-300 sm:block sm:min-h-0 [&::-webkit-details-marker]:hidden">
             <span className="inline-block transition-transform group-open:rotate-90">›</span> Check another wallet
           </summary>
           <WalletForm onWallet={setManual} onSample={trySample} className="mt-3" />
@@ -158,7 +158,9 @@ function Full({ data, onSample }: { data: Payload; onSample: () => void }) {
 
 function Story({ p }: { p: PhoenixPosition }) {
   const long = p.side === "long";
-  const f7 = p.funding7dUsd;
+  // Funding while on today's side; when the trader flipped this week the net (both sides) is given next to it.
+  const f7 = p.funding7dSameSideUsd;
+  const was = long ? "short" : "long";
   const now = p.next24h.atCurrentUsd;
   const stress = p.next24h.stressUsd;
   return (
@@ -166,18 +168,24 @@ function Story({ p }: { p: PhoenixPosition }) {
       <h2 className="text-2xl font-semibold leading-snug tracking-tight sm:text-3xl" data-testid="funding-story">
         You&apos;re <span className={long ? "text-yes" : "text-no"}>{long ? "LONG" : "SHORT"}</span> {fmtSize(p.size)} {p.perp} on Phoenix
         <span className="num text-zinc-500"> ({compactUsd(p.notionalUsd)})</span>.{" "}
+        {f7 !== 0 && p.flipped7d && <>As a {p.side}, </>}
         {f7 < 0 ? (
           <>
-            You paid <span className="num text-no">{usd(-f7, 2)}</span> funding in 7 days.
+            {p.flipped7d ? "you" : "You"} paid <span className="num text-no">{usd(-f7, 2)}</span> funding in 7 days.
           </>
         ) : f7 > 0 ? (
           <>
-            You earned <span className="num text-mint">{usd(f7, 2)}</span> funding in 7 days.
+            {p.flipped7d ? "you" : "You"} earned <span className="num text-mint">{usd(f7, 2)}</span> funding in 7 days.
           </>
         ) : (
           <>No funding settled on it in the last 7 days.</>
         )}
       </h2>
+      {p.flipped7d && (
+        <p className="num mt-1 text-sm text-zinc-500" data-testid="funding-net-note">
+          You were also {was} {p.perp} this week: net <span className="whitespace-nowrap">{signedUsd(p.funding7dUsd)}</span> over 7 days, counting both sides.
+        </p>
+      )}
       <p className="num mt-2 text-base text-zinc-300 sm:text-lg">
         Next 24h:{" "}
         {long || now < 0 ? (
@@ -266,53 +274,82 @@ function NoHedge({ p }: { p: PhoenixPosition }) {
 
 function PositionsTable({ t }: { t: PhoenixTrader }) {
   const rows = t.positions.slice(0, 10);
+  // Phones: each row is a small 2-column card with labels; sm+: a normal table.
+  const TD = "block px-4 py-0.5 sm:table-cell sm:py-2";
   return (
-    <div className="overflow-x-auto rounded-2xl border border-line">
-      <table className="num w-full min-w-[640px] text-sm">
-        <thead>
+    <div className="rounded-2xl border border-line sm:overflow-x-auto">
+      <table className="num block w-full text-sm sm:table sm:min-w-[640px]">
+        <thead className="hidden sm:table-header-group">
           <tr className="label-mono border-b border-line text-right">
             <th className="px-4 py-2.5 text-left font-medium">Perp</th>
             <th className="px-4 py-2.5 font-medium">Notional</th>
             <th className="px-4 py-2.5 font-medium">Entry → mark</th>
             <th className="px-4 py-2.5 font-medium">Funding APR</th>
-            <th className="px-4 py-2.5 font-medium">Funding 7d</th>
+            <th className="px-4 py-2.5 font-medium" title="Net funding over 7 days on this market, both sides if you flipped">
+              Funding 7d (net)
+            </th>
             <th className="px-4 py-2.5 font-medium">Next 24h</th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-line">
+        <tbody className="block divide-y divide-line sm:table-row-group">
           {rows.map((p) => (
-            <tr key={p.symbol} className="text-right hover:bg-surface-2">
-              <td className="px-4 py-2 text-left">
+            <tr key={p.symbol} className="grid grid-cols-2 py-2.5 text-right hover:bg-surface-2 sm:table-row sm:py-0">
+              <td className={`${TD} col-span-2 text-left`}>
                 <span className={`font-mono text-[11px] font-semibold uppercase ${p.side === "long" ? "text-yes" : "text-no"}`}>{p.side}</span>{" "}
                 <span className="text-zinc-100">{p.perp}</span> <span className="text-zinc-500">{fmtSize(p.size)}</span>
               </td>
-              <td className="px-4 py-2 text-zinc-300">{compactUsd(p.notionalUsd)}</td>
-              <td className="px-4 py-2 text-zinc-500">
+              <td className={`${TD} text-left text-zinc-300 sm:text-right`}>
+                <CellLabel>Notional</CellLabel>
+                {compactUsd(p.notionalUsd)}
+              </td>
+              <td className="hidden px-4 py-2 text-zinc-500 sm:table-cell">
                 {p.entryPrice ? fmtPrice(p.entryPrice) : "—"} → {p.markPrice ? fmtPrice(p.markPrice) : "—"}
               </td>
-              <td className="px-4 py-2 text-zinc-300">{p.fundingApr === null ? "—" : apr(p.fundingApr, 1)}</td>
-              <td className={`px-4 py-2 ${p.funding7dUsd < 0 ? "text-no" : "text-zinc-300"}`}>{signedUsd(p.funding7dUsd)}</td>
-              <td className={`px-4 py-2 ${p.next24h.atCurrentUsd < 0 ? "text-no" : "text-mint"}`}>{signedUsd(p.next24h.atCurrentUsd)}</td>
+              <td className={`${TD} text-zinc-300`}>
+                <CellLabel>Funding APR</CellLabel>
+                {p.fundingApr === null ? "—" : apr(p.fundingApr, 1)}
+              </td>
+              <td className={`${TD} text-left sm:text-right ${p.funding7dUsd < 0 ? "text-no" : "text-zinc-300"}`}>
+                <CellLabel>Funding 7d, net</CellLabel>
+                {signedUsd(p.funding7dUsd)}
+                {p.flipped7d && <span className="block text-[11px] text-zinc-500">incl. past {p.side === "long" ? "short" : "long"}</span>}
+              </td>
+              <td className={`${TD} ${p.next24h.atCurrentUsd < 0 ? "text-no" : "text-mint"}`}>
+                <CellLabel>Next 24h</CellLabel>
+                {signedUsd(p.next24h.atCurrentUsd)}
+              </td>
             </tr>
           ))}
         </tbody>
-        <tfoot>
-          <tr className="border-t border-line text-right text-zinc-200">
-            <td className="px-4 py-2.5 text-left text-xs text-zinc-500">
+        <tfoot className="block sm:table-footer-group">
+          <tr className="grid grid-cols-2 border-t border-line py-2.5 text-right text-zinc-200 sm:table-row sm:py-0">
+            <td className={`${TD} col-span-2 text-left text-xs text-zinc-500 sm:py-2.5`}>
               All {t.positions.length} open perps{t.positions.length > rows.length ? ` (top ${rows.length} shown)` : ""}
             </td>
-            <td className="px-4 py-2.5">{compactUsd(t.totals.notionalUsd)}</td>
-            <td />
-            <td />
-            <td className={`px-4 py-2.5 ${t.totals.funding7dUsd < 0 ? "text-no" : ""}`} title="All markets, closed positions included">
+            <td className={`${TD} text-left sm:py-2.5 sm:text-right`}>
+              <CellLabel>Notional</CellLabel>
+              {compactUsd(t.totals.notionalUsd)}
+            </td>
+            <td className="hidden sm:table-cell" />
+            <td className="hidden sm:table-cell" />
+            <td className={`${TD} sm:py-2.5 ${t.totals.funding7dUsd < 0 ? "text-no" : ""}`} title="All markets, closed positions included">
+              <CellLabel>Funding 7d, all markets</CellLabel>
               {signedUsd(t.totals.funding7dUsd)}
             </td>
-            <td className={`px-4 py-2.5 ${t.totals.next24hUsd < 0 ? "text-no" : "text-mint"}`}>{signedUsd(t.totals.next24hUsd)}</td>
+            <td className={`${TD} col-span-2 sm:py-2.5 ${t.totals.next24hUsd < 0 ? "text-no" : "text-mint"}`}>
+              <CellLabel>Next 24h</CellLabel>
+              {signedUsd(t.totals.next24hUsd)}
+            </td>
           </tr>
         </tfoot>
       </table>
     </div>
   );
+}
+
+/** Column name shown inside a cell on phones only (the table header is hidden there). */
+function CellLabel({ children }: { children: ReactNode }) {
+  return <span className="label-mono block sm:hidden">{children}</span>;
 }
 
 // ---------- compact (home page) ----------
@@ -362,15 +399,16 @@ function Compact({
                 {fmtSize(p.size)} {p.perp}
               </b>
               <span className="text-zinc-500"> · </span>
-              {p.funding7dUsd < 0 ? (
+              {p.funding7dSameSideUsd < 0 ? (
                 <>
-                  paid <b className="text-no">{usd(-p.funding7dUsd, 2)}</b> funding in 7d
+                  paid <b className="text-no">{usd(-p.funding7dSameSideUsd, 2)}</b> funding in 7d
                 </>
               ) : (
                 <>
-                  earned <b className="text-mint">{usd(p.funding7dUsd, 2)}</b> funding in 7d
+                  earned <b className="text-mint">{usd(p.funding7dSameSideUsd, 2)}</b> funding in 7d
                 </>
               )}
+              {p.flipped7d && <span className="text-zinc-500"> as a {p.side} (net {signedUsd(p.funding7dUsd)} incl. past {p.side === "long" ? "shorts" : "longs"})</span>}
               <span className="text-zinc-500"> · </span>
               next 24h ~{usd(Math.abs(p.next24h.atCurrentUsd), 2)} {p.next24h.atCurrentUsd < 0 ? "to pay" : "to earn"}
               <span className="ml-2 font-mono text-[11px] text-zinc-500">

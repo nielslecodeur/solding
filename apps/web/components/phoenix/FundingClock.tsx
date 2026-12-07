@@ -3,7 +3,7 @@
 import { useState } from "react";
 import type { Asset } from "@/lib/types";
 import type { PhoenixMarketSnapshot } from "@/lib/phoenix/market";
-import { isBaseline, strikePct, utc } from "@/lib/format";
+import { isBaseline, pctVs, strikePct, utc } from "@/lib/format";
 import { usePhoenixMarket, useNowSec } from "./MarketTicker";
 
 /**
@@ -129,20 +129,20 @@ export function FundingClock({ asset, strikeApr, windowStart, windowEnd, prints,
           <div className="num mt-2 text-xl font-semibold tracking-tight text-white sm:text-2xl" data-testid="funding-clock-headline">
             {phase === "pre" ? (
               <>
-                Last {n} h would have averaged <span className="font-mono">{avg === null ? "—" : pctApr(avg)}</span>
+                Last {n} h would have averaged <span className="font-mono">{avg === null ? "—" : pctVs(avg, strikeApr)}</span>
                 <span className="text-zinc-500"> vs </span>
                 <span className="font-mono">{strikePct(strikeApr)}</span> {lineWord}
               </>
             ) : phase === "live" ? (
               <>
                 Hour <span className="font-mono">{count}/{n}</span>
-                <span className="text-zinc-600"> · </span>running average <span className="font-mono">{avg === null ? "—" : pctApr(avg)}</span>
+                <span className="text-zinc-600"> · </span>running average <span className="font-mono">{avg === null ? "—" : pctVs(avg, strikeApr)}</span>
                 <span className="text-zinc-500"> vs </span>
                 <span className="font-mono">{strikePct(strikeApr)}</span> {lineWord}
               </>
             ) : (
               <>
-                {count}/{n} hours final · average <span className="font-mono">{finalAvg === null ? "—" : pctApr(finalAvg)}</span>
+                {count}/{n} hours final · average <span className="font-mono">{finalAvg === null ? "—" : pctVs(finalAvg, strikeApr)}</span>
                 <span className="text-zinc-500"> vs </span>
                 <span className="font-mono">{strikePct(strikeApr)}</span> {lineWord}
               </>
@@ -266,7 +266,7 @@ export function FundingClock({ asset, strikeApr, windowStart, windowEnd, prints,
       </div>
 
       <details className="mt-3 text-xs text-zinc-400">
-        <summary className="cursor-pointer select-none text-zinc-500 transition-colors hover:text-zinc-300">Show as table</summary>
+        <summary className="w-fit cursor-pointer select-none py-3.5 text-zinc-500 transition-colors hover:text-zinc-300 sm:py-0">Show as table</summary>
         <table className="num mt-2 w-full max-w-md font-mono text-[11px]">
           <thead>
             <tr className="text-left text-zinc-500">

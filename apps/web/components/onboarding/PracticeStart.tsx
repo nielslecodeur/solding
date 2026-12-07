@@ -1,14 +1,15 @@
 "use client";
 
-// One-click onboarding: "Play with $1,000 practice money" (practice account + practice money + fee credits),
+// One-click onboarding: "Play with free practice money" (practice account + practice money + fee credits),
 // with a 3-step progress and friendly failures. Usable anywhere (bet slip, home page, header popover).
-import { useWalletModal } from "@solana/wallet-adapter-react-ui";
+// The amount isn't promised: Spark's faucet gives $1,000, Solding's fallback (when the faucet is capped) less.
 import type { ReactNode } from "react";
 import { ONBOARD_STEPS, type FriendlyError, type OnboardStep } from "@/lib/onboarding";
 import { useTrader } from "../Providers";
+import { useConnect } from "../wallet/ConnectSheet";
 
 /** Big primary button + progress + error. Renders nothing once a wallet is connected. */
-export function PracticeStart({ showWalletLink = true, label = "Play with $1,000 practice money" }: { showWalletLink?: boolean; label?: string }) {
+export function PracticeStart({ showWalletLink = true, label = "Play with free practice money" }: { showWalletLink?: boolean; label?: string }) {
   const { onboarding, startPractice, kind } = useTrader();
   if (kind === "wallet") return null;
   const running = onboarding.phase === "running";
@@ -18,6 +19,7 @@ export function PracticeStart({ showWalletLink = true, label = "Play with $1,000
         <OnboardingProgress step={onboarding.step} />
       ) : (
         <>
+          {onboarding.phase === "done" && onboarding.notice && <OnboardingNotice text={onboarding.notice} />}
           {onboarding.phase === "error" && onboarding.error && <ErrorNote error={onboarding.error} step={onboarding.step} />}
           {!(onboarding.phase === "error" && onboarding.error && !onboarding.error.retryable) && (
             <button
@@ -28,7 +30,7 @@ export function PracticeStart({ showWalletLink = true, label = "Play with $1,000
               {onboarding.phase === "error" ? "Try again" : label}
             </button>
           )}
-          {onboarding.phase !== "error" && (
+          {onboarding.phase !== "error" && kind === null && (
             <p className="text-center text-xs leading-relaxed text-zinc-500">Free, no sign-up, nothing to install. Play money only: nothing real at stake.</p>
           )}
         </>
@@ -38,7 +40,17 @@ export function PracticeStart({ showWalletLink = true, label = "Play with $1,000
   );
 }
 
-/** "Step 2 of 3 · Adding $1,000 practice money" with a progress bar and the step list. */
+/** Plain note after a setup that worked differently than usual (e.g. Solding's fallback paid instead of Spark's faucet). */
+export function OnboardingNotice({ text, children }: { text: string; children?: ReactNode }) {
+  return (
+    <div className="rounded-xl border border-mint/20 bg-mint/[0.07] p-3 text-sm text-mint" role="status" data-testid="onboarding-notice">
+      <p>✓ {text}</p>
+      {children}
+    </div>
+  );
+}
+
+/** "Step 2 of 3 · Adding free practice money" with a progress bar and the step list. */
 export function OnboardingProgress({ step, compact = false }: { step: OnboardStep; compact?: boolean }) {
   return (
     <div className="rounded-xl border border-brand-500/30 bg-brand-500/10 p-3" role="status" aria-live="polite">
@@ -84,13 +96,16 @@ export function ErrorNote({ error, step, children }: { error: Pick<FriendlyError
   );
 }
 
-/** Small secondary link for people who already use a Solana wallet (Solflare, Phantom…). */
+/**
+ * Small secondary link for people who already use a Solana wallet (Solflare, Phantom…). On a phone without a wallet
+ * it opens the mobile connect sheet (practice account, wallet app, "Open in Phantom/Solflare/Backpack").
+ */
 export function WalletLink({ className = "" }: { className?: string }) {
-  const { setVisible } = useWalletModal();
+  const { openConnect } = useConnect();
   return (
     <button
-      onClick={() => setVisible(true)}
-      className={`text-xs text-zinc-500 underline-offset-2 transition-colors hover:text-white hover:underline ${className}`}
+      onClick={() => openConnect()}
+      className={`min-h-11 text-xs text-zinc-500 underline-offset-2 transition-colors hover:text-white hover:underline sm:min-h-0 ${className}`}
       title="Connect Solflare, Phantom or any Solana wallet set to devnet"
     >
       I have a Solana wallet

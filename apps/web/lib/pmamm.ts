@@ -56,6 +56,8 @@ export function toChainMarket(address: PublicKey | string, m: MarketAccount, now
     resolved: m.resolved,
     winner: s.winner === "yes" ? "YES" : s.winner === "no" ? "NO" : null,
     lpShares: i80f48ToNumber(m.totalLpShares) / 10 ** USDC_DECIMALS,
+    // Spark's route is app/market/[id] (numeric marketId). Checked 2026-12-07: the server render answers HTTP 500
+    // for every id, but the page is client-rendered and loads fine in a browser (market, prices, trade panel).
     appUrl: `${SPARK_APP_URL}/market/${marketId}`,
   };
 }

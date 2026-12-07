@@ -23,22 +23,31 @@ import {
   utc,
 } from "@/lib/format";
 import { FundingChart } from "@/components/FundingChart";
+import { aheadSide, avgVsStrike } from "@/components/MarketList";
 import { TradePanel } from "@/components/TradePanel";
 import { MockNote, Stat } from "@/components/ui";
 import { FundingGauge, LEVEL } from "@/components/FundingGauge";
 import { LiveBanner } from "@/components/LiveBanner";
 import { LocalTime, YourTime } from "@/components/LocalTime";
 import { MarketTicker } from "@/components/phoenix/MarketTicker";
+import { LiveFundingGauge } from "@/components/phoenix/LiveFundingGauge";
 import { FundingClock } from "@/components/phoenix/FundingClock";
 import { getPhoenixMarketFast, phoenixMarketUrl } from "@/lib/phoenix/market";
+import { marketDescription, socialMeta } from "@/lib/share";
+import { decodeId, loadMarketPreview } from "@/app/api/og/preview";
 
 export const dynamic = "force-dynamic";
 
 type Params = Promise<{ id: string }>;
 
+// Link preview: ticker title + standalone question + live price / time left or the result. Raced against a short
+// timeout (loadMarketPreview) so a slow chain read never holds a crawler; the image is ./opengraph-image.tsx.
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
-  const m = await data.getMarket(decodeURIComponent((await params).id)).catch(() => null);
-  return { title: m ? marketTitle(m.spec) : "Market not found" };
+  const p = await loadMarketPreview(decodeId((await params).id)).catch(() => null);
+  if (!p) return { title: "Market not found", robots: { index: false } };
+  const title = marketTitle(p.spec);
+  const description = marketDescription(p.spec, p.view, p.now);
+  return { title, description, ...socialMeta({ title, description, path: `/market/${encodeURIComponent(p.spec.id)}` }) };
 }
 
 export default async function MarketPage({ params, searchParams }: { params: Params; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -73,7 +82,7 @@ export default async function MarketPage({ params, searchParams }: { params: Par
 
   const details = (
     <details className="card group p-5 sm:p-6" id="details">
-      <summary className="cursor-pointer list-none font-semibold text-white">
+      <summary className="-my-2 min-h-11 cursor-pointer list-none py-2.5 font-semibold text-white sm:my-0 sm:min-h-0 sm:py-0 [&::-webkit-details-marker]:hidden">
         <span className="mr-1 inline-block text-zinc-500 transition-transform group-open:rotate-90">›</span> Details / exact rule
         <span className="ml-2 text-xs font-normal text-zinc-500">how the result is computed and proven</span>
       </summary>
@@ -297,10 +306,19 @@ export default async function MarketPage({ params, searchParams }: { params: Par
           <div className="card grid grid-cols-2 gap-px overflow-hidden bg-line">
             <div className="bg-surface p-5 sm:p-6">
               <Stat
-                label={m.status === "resolved" ? "Result" : "Chance of YES"}
+                label={m.status === "resolved" ? "Result" : m.status === "closed" ? "Ahead so far" : "Chance of YES"}
                 value={
                   m.status === "resolved" ? (
                     <span className={`${big} ${r?.outcome === "YES" ? "text-yes" : "text-no"}`}>{r?.outcome === "YES" ? "YES" : "NO"}</span>
+                  ) : m.status === "closed" ? (
+                    // Trading closed: the frozen pm-AMM price isn't a chance any more; the live average says who leads.
+                    runningTwap === null ? (
+                      <span className={`${big} text-zinc-500`}>—</span>
+                    ) : (
+                      <span className={`${big} ${aheadSide(runningTwap, s.strikeApr) === "YES" ? "text-yes" : "text-no"}`} data-testid="running-lead">
+                        {aheadSide(runningTwap, s.strikeApr)}
+                      </span>
+                    )
                   ) : (
                     <span className={`${big} text-mint`}>{prob(m.yesPrice)}</span>
                   )
@@ -309,7 +327,9 @@ export default async function MarketPage({ params, searchParams }: { params: Par
                   m.status === "resolved"
                     ? r?.resolvedAt && <LocalTime ts={r.resolvedAt} />
                     : m.status === "closed"
-                      ? "last odds (trading closed)"
+                      ? runningTwap === null
+                        ? "trading closed · waiting for the first hourly print"
+                        : `trading closed · ${avgVsStrike(runningTwap, s.strikeApr)}`
                       : `the crowd's odds · NO ${prob(1 - m.yesPrice)}`
                 }
               />
@@ -342,7 +362,13 @@ export default async function MarketPage({ params, searchParams }: { params: Par
                   count.
                 </p>
               </div>
-              {current && <FundingGauge apr={current.apr} label="Now" compact sub={LEVEL[fundingLevel(current.apr)].line} />}
+              {current &&
+                (isPhoenix ? (
+                  // Same live value as the ticker strip (shared Phoenix store); server value until the first read.
+                  <LiveFundingGauge asset={s.asset} initialApr={current.apr} label="Now" compact />
+                ) : (
+                  <FundingGauge apr={current.apr} label="Now" compact sub={LEVEL[fundingLevel(current.apr)].line} />
+                ))}
             </div>
             <FundingChart
               points={series.map((p) => ({ ts: p.ts, apr: p.apr, kind: p.kind }))}

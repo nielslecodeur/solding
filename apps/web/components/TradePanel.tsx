@@ -6,12 +6,13 @@ import type { MarketAccount } from "@pm-amm/sdk";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { SIDE_HEDGE, cents, prob, shortHash, utc } from "@/lib/format";
+import { BASELINE_APR, SIDE_HEDGE, cents, prob, shortHash, strikePct, utc } from "@/lib/format";
 import {
   buy,
   exactQuote,
   fetchMarket,
   friendlyTradeError,
+  tradeBlocker,
   mockBuy,
   mockQuote,
   positionIn,
@@ -23,6 +24,7 @@ import {
 import { explorerTx } from "@/lib/constants";
 import { MIN_SOL, MIN_USDC } from "@/lib/onboarding";
 import { marketState } from "@/lib/pm-amm-helpers";
+import { LocalTime, YourTime } from "./LocalTime";
 import { useTrader } from "./Providers";
 import { ErrorNote, PracticeStart } from "./onboarding/PracticeStart";
 
@@ -44,7 +46,6 @@ interface Props {
 }
 
 const PRESETS = [10, 50, 100];
-const NORMAL_APR = 0.1095; // Phoenix's funding floor: where funding sits when the market is calm
 
 // Shared button / chip styles (docs/DESIGN.md: purple = act, white/outlined = secondary).
 const PRIMARY =
@@ -128,7 +129,7 @@ export function TradePanel(props: Props) {
       await Promise.all([loadMarket(), refresh()]);
       if (!r.simulated) router.refresh(); // re-render server stats (price, volume) from chain
     } catch (e) {
-      setError(friendlyTradeError(e));
+      setError(friendlyTradeError(e, portfolio));
     } finally {
       setPending(false);
     }
@@ -139,12 +140,9 @@ export function TradePanel(props: Props) {
     if (!valid) return setError({ message: action === "buy" ? "Choose an amount." : "Choose how many shares to cash out." });
     if (isMock) return run(() => mockBuy(side, amt, yesPrice, liquidityUsdc));
     if (!signer || !pmAmmAddress) return;
-    if (portfolio && portfolio.sol < MIN_SOL) return setError({ message: "Your account needs a little fee credit before it can trade.", fix: "fees" });
-    if (action === "buy" && portfolio && amt > portfolio.usdc + 1e-9)
-      return setError({
-        message: `You have ${money(portfolio.usdc)} left. Pick a smaller amount.`,
-        fix: portfolio.usdc < MIN_USDC ? "money" : undefined,
-      });
+    // Money first, then fee credit, then the amount (lib/trade.ts): an empty account hears "add practice money".
+    const block = tradeBlocker(portfolio, action, amt);
+    if (block) return setError(block);
     if (action === "sell" && amt > pos[side] + 1e-9) return setError({ message: `You only have ${pos[side].toFixed(2)} ${side} shares to cash out.` });
     return run(() => (action === "buy" ? buy(connection, signer, pmAmmAddress, side, amt) : sell(connection, signer, pmAmmAddress, side, amt)));
   };
@@ -189,7 +187,7 @@ export function TradePanel(props: Props) {
           <>
             <div className="label-mono">Trading is closed</div>
             <p className="mt-2 text-sm leading-relaxed text-zinc-400">
-              Funding is being averaged over the {hours} hours until <LocalTime ts={windowEnd} />. The result comes in a few minutes after that.
+              Funding is being averaged over the {hours} hours until <When ts={windowEnd} />. The result comes in a few minutes after that.
             </p>
           </>
         )}
@@ -275,7 +273,7 @@ export function TradePanel(props: Props) {
       </div>
       {action === "buy" && (
         <p className="mt-2.5 text-xs leading-relaxed text-zinc-500">
-          <SideWord s={side} /> wins if {condition(side, strike, strikeLabel)}, averaged over the {hours} hours from <LocalTime ts={tradingEndsAt} />. Trading closes then.
+          <SideWord s={side} /> wins if {condition(side, strike, strikeLabel)}, averaged over the {hours} hours from <When ts={tradingEndsAt} />. Trading closes then.
         </p>
       )}
 
@@ -441,13 +439,13 @@ export function TradePanel(props: Props) {
                 disabled={busy}
                 className={`px-3 py-1.5 font-medium ${SECONDARY}`}
               >
-                {busy ? "Adding…" : lowUsdc || error?.fix === "money" ? "Add $1,000 practice money" : "Add fee credit"}
+                {busy ? "Adding…" : lowUsdc || error?.fix === "money" ? "Add practice money" : "Add fee credit"}
               </button>
             ) : (
               <div className="flex justify-center gap-2">
                 {(lowUsdc || error?.fix === "money") && (
                   <button onClick={() => topUp({ musdc: true, sol: false })} disabled={busy} className={`px-2.5 py-1 ${SECONDARY}`}>
-                    Get $1,000 play money
+                    Get free play money
                   </button>
                 )}
                 {(lowSol || error?.fix === "fees") && (
@@ -461,7 +459,10 @@ export function TradePanel(props: Props) {
       )}
       {kind === "burner" && onboarding.phase === "done" && !last && (
         <div className="mt-3 flex items-start justify-between gap-2 rounded-xl border border-mint/20 bg-mint/[0.07] p-3 text-xs text-mint">
-          <span>✓ You&apos;re all set. Your practice money is ready: pick a side and open your first position.</span>
+          <span>
+            ✓ You&apos;re all set.{" "}
+            {onboarding.notice ? `${onboarding.notice} Pick a side and open your first position.` : "Your practice money is ready: pick a side and open your first position."}
+          </span>
           <button onClick={dismissOnboarding} className="opacity-60 hover:opacity-100" aria-label="Dismiss">
             ✕
           </button>
@@ -518,11 +519,16 @@ function strikeOf(explicit: number | undefined, marketId: string, label: string)
 
 /** Plain condition for a side ("funding averages above the Phoenix baseline (10.95% APR)"). */
 function condition(side: Side, k: number | null, label: string): string {
-  const kTxt = k !== null ? `${+(k * 100).toFixed(2)}% APR` : label;
-  const normal = k !== null && Math.abs(k - NORMAL_APR) < 1e-6;
-  const justBelow = k !== null && !normal && k < NORMAL_APR && k >= NORMAL_APR - 0.02;
-  if (normal) return side === "YES" ? `funding averages above the Phoenix baseline (${kTxt})` : `funding stays at the Phoenix baseline or lower (${kTxt} or less)`;
-  if (justBelow) return side === "YES" ? `funding stays near the baseline (averages above ${kTxt})` : `funding dips below the baseline (averages ${kTxt} or less)`;
+  const kTxt = k !== null ? `${strikePct(k)} APR` : label;
+  const base = `${strikePct(BASELINE_APR)}`;
+  const atBase = k !== null && Math.abs(k - BASELINE_APR) < 1e-6;
+  const justBelow = k !== null && !atBase && k < BASELINE_APR && k >= BASELINE_APR - 0.02;
+  if (atBase) return side === "YES" ? `funding averages above the Phoenix baseline (${kTxt})` : `funding stays at the Phoenix baseline or lower (${kTxt} or less)`;
+  // A 10% strike sits UNDER the baseline: NO needs funding to average 10% or less, i.e. below the baseline by a margin.
+  if (justBelow)
+    return side === "YES"
+      ? `funding averages above ${kTxt} (just under the ${base} baseline)`
+      : `funding averages ${kTxt} or less (just under the ${base} baseline)`;
   return side === "YES" ? `funding averages above ${kTxt}` : `funding averages ${kTxt} or less`;
 }
 
@@ -535,16 +541,12 @@ function money(x: number): string {
 
 const floor6 = (x: number) => Math.floor(x * 1e6) / 1e6;
 
-/** Local time ("today 18:00", "tomorrow 00:00", "Mon 18:00") with UTC in the tooltip. */
-function LocalTime({ ts }: { ts: number }) {
-  const d = new Date(ts * 1000);
-  const now = new Date();
-  const dayDiff = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() - new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()) / 86_400_000);
-  const hm = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-  const day = dayDiff === 0 ? "today" : dayDiff === 1 ? "tomorrow" : dayDiff === -1 ? "yesterday" : d.toLocaleDateString([], { weekday: "short", day: "numeric", month: "short" });
+/** Shared <LocalTime> (browser timezone, 24h, UTC on the server and in the tooltip) + client-only "your time". */
+function When({ ts }: { ts: number }) {
   return (
-    <span title={utc(ts)} suppressHydrationWarning className="whitespace-nowrap text-zinc-300 underline decoration-zinc-600 decoration-dotted underline-offset-2">
-      {day} {hm} your time
+    <span className="whitespace-nowrap">
+      <LocalTime ts={ts} className="text-zinc-300 underline decoration-zinc-600 decoration-dotted underline-offset-2" />
+      <YourTime />
     </span>
   );
 }

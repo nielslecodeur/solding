@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { socialMeta } from "@/lib/share";
 import Link from "next/link";
 import { after } from "next/server";
 import { leaderboard, ledgerSettled, type Leaderboard } from "@/lib/leaderboard";
@@ -6,7 +7,13 @@ import { LeaderboardTable, WarmingRefresher } from "@/components/portfolio/Leade
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
-export const metadata: Metadata = { title: "Leaderboard" };
+const DESCRIPTION =
+  "Who reads Phoenix funding best. Ranked by profit across every Solding market: cash-outs, winnings and open positions, minus what went in. Play money (devnet).";
+export const metadata: Metadata = {
+  title: "Leaderboard",
+  description: DESCRIPTION,
+  ...socialMeta({ title: "Solding leaderboard: who reads funding best", description: DESCRIPTION, path: "/leaderboard" }),
+};
 
 export default async function LeaderboardPage() {
   // Never waits more than ~4 s for the chain: shows what is counted so far, the scan goes on in the background.

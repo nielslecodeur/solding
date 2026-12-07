@@ -23,6 +23,8 @@ import {
 import { PROTOCOL_DAO, type MarketAccount, type SwapDirection } from "@pm-amm/sdk";
 import { capitalPhi } from "@pm-amm/sdk/math";
 import { KEEPER_AUTHORITY } from "./constants";
+import { MIN_SOL, MIN_USDC } from "./onboarding";
+import { usd } from "./format";
 import { MUSDC_PK, decodeMarket, fromRaw, pmClient, toRaw } from "./pmamm";
 import { marketState, minOutput, quoteSwap, type SwapQuote } from "./pm-amm-helpers";
 
@@ -148,7 +150,7 @@ export function readableError(e: unknown): string {
   if (anchor) return anchor.replace(/^.*Error Message:\s*/, "");
   const msg = e instanceof Error ? e.message : String(e);
   if (/insufficient lamports|insufficient funds for rent|Attempt to debit an account but found no record of a prior credit/i.test(msg))
-    return "Not enough devnet SOL to pay fees/rent. Use 'Get devnet SOL'.";
+    return "Not enough devnet SOL to pay fees/rent (insufficient lamports).";
   if (/insufficient funds/i.test(msg)) return "Insufficient mUSDC balance.";
   if (/User rejected/i.test(msg)) return "Signature request rejected.";
   return msg.length > 220 ? msg.slice(0, 220) + "…" : msg;
@@ -165,16 +167,45 @@ export interface FriendlyTradeError {
   signature?: string;
 }
 
-/** Plain-English version of a failed bet / cash-out / collect (no raw RPC errors in the main UI). */
-export function friendlyTradeError(e: unknown): FriendlyTradeError {
+/** No play money at all: the first thing to fix (fee credit alone wouldn't let the bet through). */
+export const NO_MONEY_MESSAGE = "You don't have any practice money yet. Add some (it's free) to open a position.";
+const NO_FEES_MESSAGE = "Your account needs a little fee credit before it can trade. Add it (it's free) and try again.";
+
+/**
+ * Pre-flight check before sending a buy / sell, in the order that helps the user: no money first, then no fee
+ * credit, then "amount too big". `null` = go ahead. `fix` tells the UI which top-up button to offer.
+ */
+export function tradeBlocker(
+  portfolio: Pick<Portfolio, "sol" | "usdc"> | null,
+  action: "buy" | "sell",
+  amount: number,
+  minSol = MIN_SOL,
+  minUsdc = MIN_USDC,
+): Pick<FriendlyTradeError, "message" | "fix"> | null {
+  if (!portfolio) return null;
+  if (action === "buy" && portfolio.usdc < minUsdc) return { message: NO_MONEY_MESSAGE, fix: "money" };
+  if (portfolio.sol < minSol) return { message: NO_FEES_MESSAGE, fix: "fees" };
+  if (action === "buy" && amount > portfolio.usdc + 1e-9)
+    return { message: `You have ${usd(portfolio.usdc, 2)} left. Pick a smaller amount.` };
+  return null;
+}
+
+/**
+ * Plain-English version of a failed bet / cash-out / collect (no raw RPC errors in the main UI).
+ * Pass the account's balances when known: with no play money, "add practice money" wins over "fee credit" (a
+ * 0-SOL account fails on fees before the program ever looks at its mUSDC).
+ */
+export function friendlyTradeError(e: unknown, balances?: Pick<Portfolio, "usdc"> | null): FriendlyTradeError {
   const detail = readableError(e);
   const raw = `${detail} ${e instanceof Error ? e.message : String(e)}`;
   const signature = /\(([1-9A-HJ-NP-Za-km-z]{60,90})\)/.exec(raw)?.[1];
   const out = (message: string, fix?: FriendlyTradeError["fix"]): FriendlyTradeError => ({ message, detail, fix, signature });
   if (/User rejected|rejected the request|Signature request rejected/i.test(raw)) return out("You cancelled the request in your wallet. Nothing was sent.");
-  if (/devnet SOL|insufficient lamports|funds for rent|no record of a prior credit/i.test(raw))
-    return out("Your account needs a little fee credit before it can bet.", "fees");
-  if (/Insufficient user token balance|Insufficient mUSDC|insufficient funds/i.test(raw)) return out("You don't have enough practice money for this.", "money");
+  // Money before fees: "insufficient funds" alone is the token program (mUSDC); "...for rent" is SOL.
+  if (/Insufficient user token balance|Insufficient mUSDC|insufficient funds(?! for rent)/i.test(raw)) return out("You don't have enough practice money for this.", "money");
+  const noFees = /devnet SOL|insufficient lamports|funds for rent|no record of a prior credit/i.test(raw);
+  if (noFees && balances && balances.usdc < MIN_USDC) return out(NO_MONEY_MESSAGE, "money");
+  if (noFees) return out(NO_FEES_MESSAGE, "fees");
   if (/Slippage|below minimum/i.test(raw)) return out("The price moved while your bet was being sent. Check the new numbers and try again.");
   if (/Market has expired|resolved or expired|already resolved|no swaps/i.test(raw)) return out("Betting on this market has closed.");
   if (/Insufficient liquidity/i.test(raw)) return out("That amount is too big for this market right now. Try a smaller amount.");

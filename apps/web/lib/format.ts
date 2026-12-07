@@ -7,7 +7,9 @@ export const prob = (p: number) => `${Math.round(p * 100)}%`;
 export const cents = (p: number) => `${(p * 100).toFixed(1)}¢`;
 
 export function usd(x: number, digits = 0): string {
-  return x.toLocaleString("en-US", { style: "currency", currency: "USD", minimumFractionDigits: digits, maximumFractionDigits: digits });
+  // Round first and drop the sign of zero: -0.001 prints "$0.00", never "-$0.00".
+  const v = Math.round(x * 10 ** digits) / 10 ** digits || 0;
+  return v.toLocaleString("en-US", { style: "currency", currency: "USD", minimumFractionDigits: digits, maximumFractionDigits: digits });
 }
 
 export function compactUsd(x: number): string {
@@ -48,7 +50,7 @@ export const strikePct = (k: number) => `${+(k * 100).toFixed(2)}%`;
 // The exact rule stays one click away (ruleText).
 // ---------------------------------------------------------------------------------------------------------------
 
-/** Phoenix's funding floor: where funding sits when the market is calm. UI name: "the Phoenix baseline". */
+/** Where Phoenix funding usually sits when markets are calm (it can dip below). UI name: "the Phoenix baseline". */
 export const NORMAL_APR = 0.1095;
 /** Alias with the UI name. */
 export const BASELINE_APR = NORMAL_APR;
@@ -66,6 +68,18 @@ export const windowHours = (s: FundingMarketSpec) => Math.round((s.windowEnd - s
 
 /** Perps-native rate: 0.1102 -> "11.02% APR". */
 export const apr = (x: number, digits = 2) => `${(x * 100).toFixed(digits)}% APR`;
+
+/**
+ * A rate shown next to the strike it is compared with: 2 decimals, 3 within 0.01 point of the strike (like /proofs),
+ * 4 if 3 still print the strike, so "10.951% vs 10.95%" never reads as "10.95% vs 10.95% — YES". 0.10951 -> "10.951%".
+ */
+export function pctVs(x: number, strike: number): string {
+  const gap = Math.abs(x - strike) * 100; // percentage points
+  if (gap >= 0.01 - 1e-9) return `${(x * 100).toFixed(2)}%`;
+  const three = (x * 100).toFixed(3);
+  // Still prints as the strike but is not equal to it: one more decimal shows which side it is on.
+  return `${gap > 1e-9 && three === (strike * 100).toFixed(3) ? (x * 100).toFixed(4) : three}%`;
+}
 
 /** Strike, perps-native: 0.1095 -> "10.95% APR", 0.1 -> "10% APR". */
 export const strikeApr = (k: number) => `${strikePct(k)} APR`;
@@ -154,6 +168,20 @@ export function ruleText(s: FundingMarketSpec): string {
 export const technicalTitle = (s: FundingMarketSpec) =>
   `${perp(s.asset)} funding on ${VENUE_LABEL[s.venue]} > ${strikePct(s.strikeApr)} APR · ${windowHours(s)}h TWAP`;
 
+/**
+ * Net funding a perp position gets over `hours` at a funding rate (APR fraction, positive = longs pay shorts).
+ * Sign convention of the hedge payoff table: + earned, − paid. A long EARNS when funding is negative.
+ */
+export function netFunding(pos: "long" | "short", aprFraction: number, notionalUsd: number, hours: number): number {
+  return (pos === "long" ? -1 : 1) * notionalUsd * aprFraction * (hours / 8760);
+}
+
+/** "pay" / "earn" for a signed net funding amount (+ earned, − paid); null when it rounds to $0.00. */
+export function fundingVerb(net: number): "pay" | "earn" | null {
+  if (Math.abs(net) < 0.005) return null;
+  return net < 0 ? "pay" : "earn";
+}
+
 /** Time span in words: "2 days 3 h", "7 h", "3 h 20 min", "45 min", "less than a minute". */
 export function inWords(sec: number): string {
   const s = Math.max(0, Math.round(sec));
@@ -183,7 +211,7 @@ export function fundingLevel(apr: number): FundingLevel {
 export function localTime(ts: number, now = Date.now() / 1000): string {
   const d = new Date(ts * 1000);
   const n = new Date(now * 1000);
-  const hm = d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+  const hm = d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
   const day = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
   const diff = Math.round((day(d) - day(n)) / 86400000);
   if (diff === 0) return `today ${hm}`;

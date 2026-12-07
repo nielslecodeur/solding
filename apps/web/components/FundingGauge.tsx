@@ -3,8 +3,10 @@ import type { ReactNode } from "react";
 import type { LatestRate } from "@/lib/data";
 import { ASSETS } from "@/lib/constants";
 import { apr as aprText, fundingLevel, NORMAL_APR, NORMAL_BAND, perp, strikeApr, type FundingLevel } from "@/lib/format";
+import { LiveFundingGauge } from "./phoenix/LiveFundingGauge";
 
-// Three equal zones, each with its own scale, so the narrow baseline band (Phoenix's floor) stays readable.
+// Three equal zones, each with its own scale, so the narrow baseline band (where Phoenix funding usually sits when
+// markets are calm) stays readable.
 const CALM_MIN = 0; // funding at or below 0% APR pins the needle to the left end
 const HOT_MAX = 0.15; // 15% APR and above pins it to the right end
 
@@ -119,7 +121,10 @@ export function FundingGauge({
   );
 }
 
-/** Hero card: live Phoenix funding per perp (the venue markets settle on), perps-native labels. */
+/**
+ * Hero card: live Phoenix funding per perp (the venue markets settle on), perps-native labels. Each gauge reads the
+ * same live store as the ticker strip (LiveFundingGauge), so the hero and the strip always agree.
+ */
 export function FundingNow({ rates, details, stats }: { rates: LatestRate[]; details?: ReactNode; stats?: ReactNode }) {
   const phoenix = (a: string) => rates.find((r) => r.venue === "phoenix" && r.asset === a) ?? null;
   return (
@@ -133,9 +138,9 @@ export function FundingNow({ rates, details, stats }: { rates: LatestRate[]; det
       </div>
       <p className="mt-3 text-sm leading-relaxed text-zinc-400">
         Positive APR = <span className="font-medium text-zinc-200">longs pay shorts</span>, settled every hour. Baseline:{" "}
-        <span className="num font-mono text-zinc-200">{strikeApr(NORMAL_APR)}</span>.
+        <span className="num font-mono text-zinc-200">{strikeApr(NORMAL_APR)}</span>, where funding usually sits when markets are calm.
       </p>
-      <div className="mt-1 font-mono text-[11px] text-zinc-500">Phoenix public API · refreshed every minute</div>
+      <div className="mt-1 font-mono text-[11px] text-zinc-500">Phoenix public API · refreshes every 20 s</div>
       <div className="mt-4 divide-y divide-line">
         {ASSETS.map((a) => {
           const r = phoenix(a);
@@ -145,11 +150,7 @@ export function FundingNow({ rates, details, stats }: { rates: LatestRate[]; det
               href={`/?asset=${a}#markets`}
               className="-mx-3 block rounded-xl px-3 py-4 transition-colors duration-150 hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-brand-400"
             >
-              <FundingGauge
-                apr={r?.apr ?? null}
-                label={perp(a)}
-                sub={r ? `${LEVEL[fundingLevel(r.apr)].line} · 24h avg ${aprText(r.avg24hApr)}` : "no data right now"}
-              />
+              <LiveFundingGauge asset={a} initialApr={r?.apr ?? null} avg24hApr={r?.avg24hApr ?? null} label={perp(a)} />
             </Link>
           );
         })}

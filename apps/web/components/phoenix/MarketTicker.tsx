@@ -2,14 +2,18 @@
 
 import { useEffect, useSyncExternalStore } from "react";
 import type { Asset } from "@/lib/types";
-import type { PhoenixMarketSnapshot } from "@/lib/phoenix/market";
+import type { PhoenixMarketSnapshot, PhoenixTicker } from "@/lib/phoenix/market";
 
 // ---------------------------------------------------------------------------------------------------------------
-// Shared live store: one poll per symbol for the whole page (MarketTicker + FundingClock read the same snapshot).
-// Polls /api/phoenix/market/<symbol> every 20 s while at least one component is mounted and the tab is visible.
+// Shared live store: ONE live Phoenix funding number per asset for the whole page. The ticker strip (all three
+// markets, /api/phoenix/market/all), the market ticker + funding clock (one market + history, /api/phoenix/market/<sym>)
+// and the live gauges all read it, and whichever poll lands last (newest Phoenix timestamp) updates every reader, so
+// one screen never shows two funding numbers. Polls every 20 s while something is mounted and the tab is visible.
 // ---------------------------------------------------------------------------------------------------------------
 
 const POLL_MS = 20_000;
+
+// ---- per-asset snapshots (ticker + 48 h of settled prints) ----
 
 interface Store {
   snap: PhoenixMarketSnapshot | null;
@@ -24,14 +28,114 @@ function storeFor(asset: Asset): Store {
   return s;
 }
 
+// ---- latest ticker per asset (newest wins, fed by both endpoints) ----
+
+let tickers: ReadonlyMap<string, PhoenixTicker> = new Map();
+let tickersDown = false;
+const tickerSubs = new Set<() => void>();
+let allTimer: ReturnType<typeof setInterval> | null = null;
+
+/** Newer = later Phoenix timestamp; same timestamp = same upstream stats (server-cached), nothing to do. */
+const newer = (a: PhoenixTicker, b: PhoenixTicker | undefined) => !b || a.ts > b.ts;
+
+/** Feed tickers into the shared store; also refresh the ticker fields of any per-asset snapshot. */
+function publish(rows: PhoenixTicker[]) {
+  let next: Map<string, PhoenixTicker> | null = null;
+  for (const t of rows) {
+    if (!newer(t, (next ?? tickers).get(t.asset))) continue;
+    next ??= new Map(tickers);
+    next.set(t.asset, t);
+    const s = stores.get(t.asset);
+    if (s?.snap && newer(t, s.snap)) {
+      const { settled } = s.snap;
+      s.snap = { ...s.snap, ...pickTicker(t), settled };
+      s.subs.forEach((f) => f());
+    }
+  }
+  if (next) {
+    tickers = next;
+    tickerSubs.forEach((f) => f());
+  }
+}
+
+/** Only the PhoenixTicker fields (drops `settled` when given a full snapshot). */
+function pickTicker(t: PhoenixTicker): PhoenixTicker {
+  const { asset, symbol, ts, mark, index, premium, change24h, oiBase, oiUsd, volume24hUsd, fundingHourly, fundingApr, fundingIntervalSec, nextFundingTs } = t;
+  return { asset, symbol, ts, mark, index, premium, change24h, oiBase, oiUsd, volume24hUsd, fundingHourly, fundingApr, fundingIntervalSec, nextFundingTs };
+}
+
+const hidden = () => typeof document !== "undefined" && document.visibilityState === "hidden";
+
+async function refreshAll() {
+  if (hidden()) return;
+  try {
+    const res = await fetch("/api/phoenix/market/all", { cache: "no-store" });
+    if (!res.ok) throw new Error(String(res.status));
+    const j = (await res.json()) as { markets: PhoenixTicker[] };
+    const wasDown = tickersDown;
+    tickersDown = false;
+    publish(j.markets.map(pickTicker));
+    if (wasDown) tickerSubs.forEach((f) => f());
+  } catch {
+    if (!tickersDown) {
+      tickersDown = true;
+      tickerSubs.forEach((f) => f());
+    }
+  }
+}
+
+const onVisible = () => !hidden() && void refreshAll();
+
+function subscribeTickers(cb: () => void) {
+  tickerSubs.add(cb);
+  if (!allTimer) {
+    void refreshAll();
+    allTimer = setInterval(() => void refreshAll(), POLL_MS);
+    document.addEventListener("visibilitychange", onVisible);
+  }
+  return () => {
+    tickerSubs.delete(cb);
+    if (!tickerSubs.size && allTimer) {
+      clearInterval(allTimer);
+      allTimer = null;
+      document.removeEventListener("visibilitychange", onVisible);
+    }
+  };
+}
+
+const EMPTY: ReadonlyMap<string, PhoenixTicker> = new Map();
+
+/** Live SOL / BTC / ETH tickers (the global strip). `down` = the last poll failed. */
+export function usePhoenixTickers(): { tickers: ReadonlyMap<string, PhoenixTicker>; down: boolean } {
+  const t = useSyncExternalStore(subscribeTickers, () => tickers, () => EMPTY);
+  const down = useSyncExternalStore(subscribeTickers, () => tickersDown, () => false);
+  return { tickers: t, down };
+}
+
+/**
+ * Live funding APR for one Phoenix market, the same number the ticker strip shows. `initial` (server-rendered, may
+ * be a minute old) is shown until the first live read, and during hydration.
+ */
+export function useLiveFundingApr(asset: Asset, initial: number | null): number | null {
+  return useSyncExternalStore(
+    subscribeTickers,
+    () => tickers.get(asset)?.fundingApr ?? initial,
+    () => initial,
+  );
+}
+
 async function refresh(asset: Asset) {
-  if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+  if (hidden()) return;
   try {
     const res = await fetch(`/api/phoenix/market/${asset}`, { cache: "no-store" });
     if (!res.ok) return;
     const s = storeFor(asset);
-    s.snap = (await res.json()) as PhoenixMarketSnapshot;
+    const snap = (await res.json()) as PhoenixMarketSnapshot;
+    // An older ticker than the one already shown (strip polled in between) keeps the newer ticker fields.
+    const cur = tickers.get(asset);
+    s.snap = cur && newer(cur, snap) ? { ...snap, ...cur, settled: snap.settled } : snap;
     s.subs.forEach((f) => f());
+    publish([pickTicker(snap)]);
   } catch {
     /* keep the last snapshot */
   }
@@ -56,7 +160,10 @@ function subscribe(asset: Asset, cb: () => void) {
 /** Live Phoenix snapshot for one market. `initial` (server-rendered) seeds the store and is used for hydration. */
 export function usePhoenixMarket(asset: Asset, initial: PhoenixMarketSnapshot | null = null): PhoenixMarketSnapshot | null {
   const s = storeFor(asset);
-  if (!s.snap && initial) s.snap = initial;
+  if (!s.snap && initial) {
+    const cur = tickers.get(asset); // the strip may already hold a newer print: never show an older funding number
+    s.snap = cur && newer(cur, initial) ? { ...initial, ...cur, settled: initial.settled } : initial;
+  }
   return useSyncExternalStore(
     (cb) => subscribe(asset, cb),
     () => s.snap ?? initial,

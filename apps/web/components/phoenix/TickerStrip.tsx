@@ -1,47 +1,16 @@
 "use client";
 // Slim global strip under the header: Phoenix SOL / BTC / ETH-PERP mark + 24 h change + current funding APR.
-// Contract (keep stable): export function TickerStrip() — no props. Polls /api/phoenix/market/all every 30 s
-// (server-cached ~15 s, one upstream call for all three markets); pauses while the tab is hidden.
+// Contract (keep stable): export function TickerStrip() — no props. Reads the shared live store in ./MarketTicker
+// (polls /api/phoenix/market/all every 20 s, server-cached ~15 s, one upstream call for all three markets; pauses
+// while the tab is hidden). Gauges and the market ticker read the same store: one funding number per screen.
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import type { PhoenixTicker } from "@/lib/phoenix/market";
-import { fmtPrice, fmtSignedPct } from "./MarketTicker";
+import { fmtPrice, fmtSignedPct, usePhoenixTickers } from "./MarketTicker";
 
-const POLL_MS = 30_000;
 const ORDER = ["SOL", "BTC", "ETH"] as const;
 
 export function TickerStrip() {
-  const [rows, setRows] = useState<PhoenixTicker[] | null>(null);
-  const [down, setDown] = useState(false);
-
-  useEffect(() => {
-    let alive = true;
-    const load = async () => {
-      if (document.visibilityState === "hidden") return;
-      try {
-        const res = await fetch("/api/phoenix/market/all", { cache: "no-store" });
-        if (!res.ok) throw new Error(String(res.status));
-        const j = (await res.json()) as { markets: PhoenixTicker[] };
-        if (alive) {
-          setRows(j.markets);
-          setDown(false);
-        }
-      } catch {
-        if (alive) setDown(true);
-      }
-    };
-    void load();
-    const t = setInterval(load, POLL_MS);
-    const onVis = () => document.visibilityState === "visible" && void load();
-    document.addEventListener("visibilitychange", onVis);
-    return () => {
-      alive = false;
-      clearInterval(t);
-      document.removeEventListener("visibilitychange", onVis);
-    };
-  }, []);
-
-  const byAsset = new Map((rows ?? []).map((r) => [r.asset, r]));
+  const { tickers: byAsset, down } = usePhoenixTickers();
+  const rows = byAsset.size ? byAsset : null;
 
   return (
     <div className="border-b border-line bg-surface/60" data-testid="ticker-strip">

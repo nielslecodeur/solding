@@ -2,13 +2,16 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { RESOLUTION_RULE_URL } from "@/lib/constants";
+import { socialMeta } from "@/lib/share";
 import { FundingGauge } from "@/components/FundingGauge";
 import { FundingDemo } from "@/components/learn/FundingDemo";
 
+const LEARN_DESCRIPTION =
+  "Phoenix funding in 60 seconds: longs pay shorts every hour, why it hurts, how YES/NO markets hedge it, and how every settlement is proven.";
 export const metadata: Metadata = {
   title: "How it works",
-  description:
-    "Phoenix funding in 60 seconds: longs pay shorts every hour, why it hurts, how YES/NO markets hedge it, and how every settlement is proven.",
+  description: LEARN_DESCRIPTION,
+  ...socialMeta({ title: "How Solding works: Phoenix funding in 60 seconds", description: LEARN_DESCRIPTION, path: "/learn" }),
 };
 
 export default function LearnPage() {
@@ -32,7 +35,7 @@ export default function LearnPage() {
         </p>
         <PayFlow />
         <p>
-          When the market is calm, Phoenix funding sits at its floor: <b>10.95% APR</b>, the <b>Phoenix baseline</b>. When longs pile
+          When markets are calm, Phoenix funding usually sits at <b>10.95% APR</b>: the <b>Phoenix baseline</b>. When longs pile
           in, it <b>runs hot</b> above it. When shorts are crowded, it can dip below.
         </p>
         <div className="grid gap-6 rounded-2xl border border-line bg-surface p-5 sm:grid-cols-3">
@@ -64,7 +67,7 @@ export default function LearnPage() {
         <p>
           Each market is one line, like <b className="font-mono">SOL-PERP funding &gt; 10.95% APR · 24h</b>. At the end of the window,
           we average Phoenix&apos;s hourly funding prints. <b className="text-yes">YES</b> pays <b>$1 a share</b> if the average is
-          above the strike, <b className="text-no">NO</b> pays $1 if it isn&apos;t. So YES pays exactly when longs overpay, and NO pays
+          above the market&apos;s line (its <b>strike</b>, e.g. 10.95% APR), <b className="text-no">NO</b> pays $1 if it isn&apos;t. So YES pays exactly when longs overpay, and NO pays
           exactly when carry underearns.
         </p>
         <FundingDemo />
@@ -82,11 +85,11 @@ export default function LearnPage() {
       <Step n={4} title="Or trade the view">
         <p>
           No position? Same markets, same rules. The price is the market&apos;s odds: YES at <b>40¢</b> means a 40% chance funding
-          runs above the strike.
+          averages above the market&apos;s line (e.g. 10.95% APR).
         </p>
         <Example>
           Think SOL longs are about to pile in? Put <b>$50 on YES</b> at 40¢ → <b>125 shares</b> → <b>$125</b> if funding averages
-          above the strike. Otherwise you lose $50.
+          above that line. Otherwise you lose $50.
         </Example>
         <Link href="/#markets" className="inline-block text-sm font-semibold text-brand-400 hover:underline">
           See the open markets →
@@ -102,7 +105,7 @@ export default function LearnPage() {
           <MiniCard title="Check">Anyone can download those numbers, re-do the math and compare the fingerprint.</MiniCard>
         </ol>
         <p className="text-sm text-zinc-400">
-          If Phoenix publishes too few hours (under 80%), the market can&apos;t prove funding ran above the strike, so it settles NO.
+          If Phoenix publishes too few hours (under 80%), the market can&apos;t prove funding ran above the line, so it settles NO.
         </p>
         <Link href="/proofs" className="inline-block text-sm font-semibold text-brand-400 hover:underline">
           See every past settlement and its proof →

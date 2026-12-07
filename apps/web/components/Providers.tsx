@@ -3,24 +3,59 @@
 import { ConnectionProvider, WalletProvider, useWallet } from "@solana/wallet-adapter-react";
 import { WalletModalProvider } from "@solana/wallet-adapter-react-ui";
 import { SolflareWalletAdapter } from "@solana/wallet-adapter-solflare";
+import type { Adapter } from "@solana/wallet-adapter-base";
+import {
+  SolanaMobileWalletAdapter,
+  createDefaultAddressSelector,
+  createDefaultAuthorizationResultCache,
+  createDefaultWalletNotFoundHandler,
+} from "@solana-mobile/wallet-adapter-mobile";
 import { PublicKey, type Connection, type Transaction } from "@solana/web3.js";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { burnerKeypair, claimMusdc, claimSol, loadBurner, newBurner, saveBurner, type Burner } from "@/lib/burner";
+import { burnerKeypair, fundAccount, loadBurner, newBurner, saveBurner, type Burner } from "@/lib/burner";
 import { browserRpcUrl, makeConnection } from "@/lib/rpc";
 import { fetchPortfolio, keypairSigner, type Portfolio, type TxSigner } from "@/lib/trade";
-import { MIN_SOL, MIN_USDC, ONBOARDING_IDLE, faucetFailure, sponsorFailure, type OnboardingState } from "@/lib/onboarding";
+import {
+  MIN_SOL,
+  MIN_USDC,
+  ONBOARDING_IDLE,
+  fundingVerdict,
+  type FriendlyError,
+  type FundingVerdict,
+  type OnboardingState,
+} from "@/lib/onboarding";
+import { canUseMobileWalletAdapter } from "@/lib/wallet/mobile";
+import { ConnectProvider } from "./wallet/ConnectSheet";
 import "@solana/wallet-adapter-react-ui/styles.css";
 
 export function Providers({ children }: { children: ReactNode }) {
   // Solflare explicitly; every Wallet Standard wallet (Phantom, Backpack, Solflare extension…) is auto-detected.
-  const wallets = useMemo(() => [new SolflareWalletAdapter()], []);
+  // Android Chrome: Solana Mobile Wallet Adapter (reaches Phantom/Solflare/… apps on the phone). wallet-adapter-react
+  // would add it by itself, but with a cluster guessed from the RPC URL: our /api/rpc proxy has no "devnet" in it, so
+  // it would ask the wallet for mainnet. Registering it here pins devnet.
+  const wallets = useMemo(() => {
+    const list: Adapter[] = [new SolflareWalletAdapter()];
+    if (typeof window !== "undefined" && canUseMobileWalletAdapter(navigator.userAgent))
+      list.unshift(
+        new SolanaMobileWalletAdapter({
+          addressSelector: createDefaultAddressSelector(),
+          appIdentity: { name: "Solding", uri: window.location.origin, icon: "/icon.svg" },
+          authorizationResultCache: createDefaultAuthorizationResultCache(),
+          chain: "solana:devnet",
+          onWalletNotFound: createDefaultWalletNotFoundHandler(),
+        }),
+      );
+    return list;
+  }, []);
   // RPC: NEXT_PUBLIC_RPC_URL, else our /api/rpc proxy (computed on the client; SSR gets a placeholder).
   const [endpoint] = useState(browserRpcUrl);
   return (
     <ConnectionProvider endpoint={endpoint} config={{ commitment: "confirmed", disableRetryOnRateLimit: true }}>
       <WalletProvider wallets={wallets} autoConnect>
         <WalletModalProvider>
-          <TraderProvider endpoint={endpoint}>{children}</TraderProvider>
+          <TraderProvider endpoint={endpoint}>
+            <ConnectProvider>{children}</ConnectProvider>
+          </TraderProvider>
         </WalletModalProvider>
       </WalletProvider>
     </ConnectionProvider>
@@ -46,11 +81,12 @@ interface TraderCtx {
   portfolio: Portfolio | null;
   busy: boolean;
   fundingLog: FundingLog[];
-  /** One-click onboarding progress ("Play with $1,000 practice money"). */
+  /** One-click onboarding progress ("Play with free practice money"); `notice` says where the money came from. */
   onboarding: OnboardingState;
   /**
-   * Create the practice account (burner) if needed, then add practice money (Spark faucet) and fee credits
-   * (/api/sponsor) for whatever is missing. Also used as "Try again" / top-up for an existing practice account.
+   * Create the practice account (burner) if needed, then add practice money (Spark faucet, else Solding's smaller
+   * fallback) and fee credits (/api/sponsor) for whatever is missing; the fee step runs even if no money came.
+   * Also used as "Try again" / top-up for an existing practice account.
    * Resolves true when the account is ready to bet.
    */
   startPractice: () => Promise<boolean>;
@@ -58,12 +94,14 @@ interface TraderCtx {
   /** Same as startPractice (kept for compatibility). */
   startBurner: () => Promise<void>;
   endBurner: () => void;
-  /** Faucet mUSDC + sponsor SOL for the active address (burner or wallet). */
+  /** Faucet mUSDC (else Solding's fallback) + sponsor SOL for the active address (burner or wallet). */
   topUp: (what?: { sol?: boolean; musdc?: boolean }) => Promise<void>;
   refresh: () => Promise<void>;
 }
 
 const Ctx = createContext<TraderCtx | null>(null);
+
+const usd0 = (x: number) => `$${Math.round(x).toLocaleString("en-US")}`;
 
 function TraderProvider({ children, endpoint }: { children: ReactNode; endpoint: string }) {
   const { publicKey, signTransaction } = useWallet();
@@ -104,25 +142,26 @@ function TraderProvider({ children, endpoint }: { children: ReactNode; endpoint:
     return () => clearInterval(t);
   }, [address, refresh]);
 
-  const fund = useCallback(
-    async (addr: string, what: { sol?: boolean; musdc?: boolean } = { sol: true, musdc: true }) => {
-      const jobs: Promise<FundingLog>[] = [];
-      if (what.musdc !== false)
-        jobs.push(
-          claimMusdc(addr).then((r) =>
-            r.ok
-              ? { kind: "mUSDC", ok: true, text: `+${r.amount.toLocaleString("en-US")} mUSDC from Spark's faucet`, signature: r.signature }
-              : { kind: "mUSDC", ok: false, text: r.error },
-          ),
-        );
-      if (what.sol !== false)
-        jobs.push(
-          claimSol(addr).then((r) =>
-            r.ok ? { kind: "SOL", ok: true, text: `+${r.amount} devnet SOL from Solding's sponsor`, signature: r.signature } : { kind: "SOL", ok: false, text: r.error },
-          ),
-        );
-      const logs = await Promise.all(jobs);
+  /** Add what's missing to `addr` (Spark faucet, else Solding's fallback; fee SOL), log it, and explain the result. */
+  const runFunding = useCallback(
+    async (addr: string, need: { usdc: boolean; sol: boolean }, onStep?: (step: 2 | 3) => void): Promise<FundingVerdict> => {
+      const o = await fundAccount(addr, need, onStep);
+      const v = fundingVerdict(o);
+      const fail = (e: FriendlyError) => e.title + (e.detail ? ` (${e.detail})` : "");
+      const logs: FundingLog[] = [];
+      if (o.needUsdc) {
+        if (v.usdcSource === "spark" && o.spark?.ok)
+          logs.push({ kind: "mUSDC", ok: true, text: `+${usd0(v.usdcAdded)} play money from Spark's faucet`, signature: o.spark.signature });
+        else if (v.usdcSource === "solding" && o.sponsor?.ok)
+          logs.push({ kind: "mUSDC", ok: true, text: `+${usd0(v.usdcAdded)} play money from Solding (Spark's faucet is busy)`, signature: o.sponsor.signature });
+        else if (v.error && v.errorStep === 2) logs.push({ kind: "mUSDC", ok: false, text: fail(v.error) });
+      }
+      if (o.needSol && o.sponsor) {
+        if (v.solAdded > 0 && o.sponsor.ok) logs.push({ kind: "SOL", ok: true, text: `+${v.solAdded} devnet SOL for fees from Solding`, signature: o.sponsor.signature });
+        else if (v.error && v.errorStep === 3) logs.push({ kind: "SOL", ok: false, text: fail(v.error) });
+      }
       setFundingLog(logs);
+      return v;
     },
     [],
   );
@@ -131,7 +170,7 @@ function TraderProvider({ children, endpoint }: { children: ReactNode; endpoint:
     if (onboardingRun.current) return false;
     onboardingRun.current = true;
     setBusy(true);
-    setOnboarding({ phase: "running", step: 1, error: null });
+    setOnboarding({ phase: "running", step: 1, error: null, notice: null });
     try {
       // Step 1: practice account (instant, kept in this browser).
       let b = burner;
@@ -144,41 +183,22 @@ function TraderProvider({ children, endpoint }: { children: ReactNode; endpoint:
         before = await fetchPortfolio(connection, new PublicKey(b.publicKey)).catch(() => null);
       }
       const owner = new PublicKey(b.publicKey);
-      const logs: FundingLog[] = [];
 
-      // Step 2: practice money (Spark faucet, called from the browser: the visitor's own IP quota).
-      if (!before || before.usdc < MIN_USDC) {
-        setOnboarding({ phase: "running", step: 2, error: null });
-        const r = await claimMusdc(owner);
-        if (!r.ok) {
-          logs.push({ kind: "mUSDC", ok: false, text: r.error });
-          setFundingLog(logs);
-          setOnboarding({ phase: "error", step: 2, error: faucetFailure(r) });
-          return false;
-        }
-        logs.push({ kind: "mUSDC", ok: true, text: `+${r.amount.toLocaleString("en-US")} practice money`, signature: r.signature });
-      }
-
-      // Step 3: fee credits (devnet SOL from our sponsor).
-      if (!before || before.sol < MIN_SOL) {
-        setOnboarding({ phase: "running", step: 3, error: null });
-        const r = await claimSol(owner);
-        if (!r.ok) {
-          const fail = sponsorFailure(r);
-          if (fail) {
-            logs.push({ kind: "SOL", ok: false, text: r.error });
-            setFundingLog(logs);
-            setOnboarding({ phase: "error", step: 3, error: fail });
-            return false;
-          }
-        } else logs.push({ kind: "SOL", ok: true, text: "Fees covered by Solding", signature: r.signature });
-      }
-
-      setFundingLog(logs);
-      setOnboarding({ phase: "done", step: 3, error: null });
+      // Step 2: practice money (Spark faucet from the browser: the visitor's own IP quota; else Solding's fallback).
+      // Step 3: fee credits (devnet SOL from our sponsor). Always runs, even if no practice money came.
+      const v = await runFunding(
+        b.publicKey,
+        { usdc: !before || before.usdc < MIN_USDC, sol: !before || before.sol < MIN_SOL },
+        (step) => setOnboarding({ phase: "running", step, error: null, notice: null }),
+      );
       // Read the new balances now and once more a few seconds later (faucet tx may land after its reply).
       fetchPortfolio(connection, owner).then(setPortfolio, () => {});
       setTimeout(() => fetchPortfolio(connection, owner).then(setPortfolio, () => {}), 4000);
+      if (v.error) {
+        setOnboarding({ phase: "error", step: v.errorStep, error: v.error, notice: null });
+        return false;
+      }
+      setOnboarding({ phase: "done", step: 3, error: null, notice: v.notice });
       return true;
     } catch (e) {
       setOnboarding({
@@ -190,13 +210,14 @@ function TraderProvider({ children, endpoint }: { children: ReactNode; endpoint:
           detail: e instanceof Error ? e.message : String(e),
           retryable: true,
         },
+        notice: null,
       });
       return false;
     } finally {
       onboardingRun.current = false;
       setBusy(false);
     }
-  }, [burner, connection]);
+  }, [burner, connection, runFunding]);
 
   const startBurner = useCallback(async () => {
     await startPractice();
@@ -209,13 +230,13 @@ function TraderProvider({ children, endpoint }: { children: ReactNode; endpoint:
       if (!address) return;
       setBusy(true);
       try {
-        await fund(address, what);
+        await runFunding(address, { usdc: what?.musdc !== false, sol: what?.sol !== false });
         await refresh();
       } finally {
         setBusy(false);
       }
     },
-    [address, fund, refresh],
+    [address, runFunding, refresh],
   );
 
   // After funding a new burner, refresh once the faucet tx has landed.

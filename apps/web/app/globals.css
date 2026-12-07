@@ -88,3 +88,29 @@ body {
 .wallet-adapter-button.wallet-adapter-button-trigger:not([disabled]):hover {
   @apply bg-brand-700;
 }
+/* Phones: 44px tap targets for the connected-wallet button and its menu (copy address / change / disconnect). */
+@media (max-width: 639px) {
+  .wallet-adapter-button.wallet-adapter-button-trigger {
+    @apply h-11 rounded-xl leading-[2.75rem];
+  }
+  .wallet-adapter-dropdown .wallet-adapter-dropdown-list-item {
+    height: 44px;
+  }
+}
+/* Wallet modal: match the dark tokens and fit a 390px screen. */
+.wallet-adapter-modal .wallet-adapter-modal-wrapper {
+  @apply border border-line-strong bg-surface;
+  font-family: var(--font-sans);
+  border-radius: 16px;
+}
+.wallet-adapter-modal .wallet-adapter-modal-list .wallet-adapter-button:not([disabled]):hover,
+.wallet-adapter-dropdown .wallet-adapter-dropdown-list {
+  @apply bg-surface-2;
+}
+@media (max-width: 480px) {
+  .wallet-adapter-modal .wallet-adapter-modal-title {
+    padding: 56px 24px 32px;
+    font-size: 20px;
+    line-height: 28px;
+  }
+}

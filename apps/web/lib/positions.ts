@@ -44,12 +44,19 @@ export interface LedgerResponse {
 
 // ---------- plain words (docs/UX_COPY.md; questions and times come from lib/format.ts) ----------
 
-const isNormalStrike = (k: number) => Math.abs(k - 0.1095) < 1e-6;
+const BASELINE = 0.1095; // the Phoenix baseline (docs/UX_COPY.md), same as lib/format.ts BASELINE_APR
+const isBaselineStrike = (k: number) => Math.abs(k - BASELINE) < 1e-6;
+const kPct = (k: number) => `${+(k * 100).toFixed(2)}%`;
 
-/** What a side means, in words: "funding runs hot (above normal)", "funding stays at normal"… */
+/**
+ * What a side means, in words (share text, OG card, "My bets"):
+ *   10.95 %: YES "funding runs hot (above the Phoenix baseline)", NO "funding stays at or below the Phoenix baseline"
+ *   other  : YES "funding averages above 10% APR",                NO "funding averages 10% APR or less"
+ */
 export function sideMeans(side: Side, strikeApr: number): string {
-  if (isNormalStrike(strikeApr)) return side === "YES" ? "funding runs hot (above normal)" : "funding stays at normal";
-  return side === "YES" ? "funding stays at its normal level" : "funding dips below normal";
+  if (isBaselineStrike(strikeApr))
+    return side === "YES" ? "funding runs hot (above the Phoenix baseline)" : "funding stays at or below the Phoenix baseline";
+  return side === "YES" ? `funding averages above ${kPct(strikeApr)} APR` : `funding averages ${kPct(strikeApr)} APR or less`;
 }
 
 // ---------- positions ----------
@@ -90,7 +97,7 @@ export function statusFor(m: BetMarket, side: Side): { status: BetStatus; text: 
   if (m.status === "resolved" && m.winner) return m.winner === side ? { status: "won", text: "won" } : { status: "lost", text: "lost" };
   const lead: Side = m.yesPrice >= 0.5 ? "YES" : "NO";
   if (m.status === "open") return { status: "live", text: `live — ${lead} winning so far` };
-  return { status: "waiting", text: `result soon — ${lead} was ahead when betting closed` };
+  return { status: "waiting", text: `result soon — ${lead} was ahead when trading closed` };
 }
 
 /**
@@ -170,7 +177,7 @@ export function sharePath(p: { specId: string; side: Side; paid: number; got: nu
 }
 
 export function shareText(p: { asset: Asset; strikeApr: number; side: Side; paid: number; got: number }): string {
-  return `I called it: bet $${p.paid.toFixed(0)} that ${p.asset} ${sideMeans(p.side, p.strikeApr)} and got $${p.got.toFixed(0)} back on Solding. Your turn (play money on Solana devnet):`;
+  return `I called it: paid $${p.paid.toFixed(0)} for ${p.side} (${p.asset} ${sideMeans(p.side, p.strikeApr)}) and collected $${p.got.toFixed(0)} on Solding. Your turn (play money on Solana devnet):`;
 }
 
 export function xIntentUrl(text: string, url: string): string {

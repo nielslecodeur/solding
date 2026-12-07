@@ -8,7 +8,8 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTrader } from "@/components/Providers";
 import { LocalTime } from "@/components/LocalTime";
-import { PracticeStart } from "@/components/onboarding/PracticeStart";
+import { OnboardingNotice, PracticeStart } from "@/components/onboarding/PracticeStart";
+import { MIN_SOL, MIN_USDC } from "@/lib/onboarding";
 import { Badge } from "@/components/ui";
 import { SideTag } from "@/components/portfolio/SideTag";
 import { explorerTx } from "@/lib/constants";
@@ -23,6 +24,57 @@ const pnlColor = (x: number | null) => (x === null || Math.abs(x) < 0.005 ? "" :
 const FOCUS = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400 focus-visible:ring-offset-2 focus-visible:ring-offset-ink";
 const BTN_PRIMARY = `inline-flex h-10 items-center rounded-xl bg-brand-500 px-4 text-sm font-semibold text-white transition-colors hover:bg-brand-600 disabled:opacity-60 ${FOCUS}`;
 const BTN_OUTLINE = `inline-flex h-10 items-center rounded-xl border border-line-strong px-4 text-sm font-semibold text-zinc-100 transition-colors hover:bg-surface-2 ${FOCUS}`;
+
+/**
+ * Empty or half-set-up account ($0 play money, or no fee credit): say so and offer the fix right here. Practice
+ * account: re-runs the one-click setup (Spark's faucet, else Solding's fallback, + fee credit). Wallet: top-up.
+ */
+function AddMoney() {
+  const { kind, portfolio, onboarding, topUp, busy, fundingLog } = useTrader();
+  const notice = kind === "burner" && onboarding.phase === "done" ? onboarding.notice : null;
+  if (!portfolio) return null;
+  const noMoney = portfolio.usdc < MIN_USDC;
+  const noFees = portfolio.sol < MIN_SOL;
+  if (!noMoney && !noFees) return notice ? <OnboardingNotice text={notice} /> : null;
+  const settingUp = kind === "burner" && (onboarding.phase === "running" || onboarding.phase === "error");
+  const title = noMoney && noFees ? "Setup didn't finish" : noMoney ? "No play money left" : "Fee credit missing";
+  const text =
+    noMoney && noFees
+      ? "Your account has no play money and no fee credit yet, so it can't open a position. Finish the setup: it's free and takes a few seconds."
+      : noMoney
+        ? "Add free play money to open new positions."
+        : "Your account needs a little fee credit (free) before it can trade.";
+  return (
+    <div className="card p-5" data-testid="portfolio-add-money">
+      {!settingUp && (
+        <>
+          <div className="font-semibold text-white">{title}</div>
+          <p className="mt-1 text-sm text-zinc-400">{text}</p>
+        </>
+      )}
+      {kind === "burner" ? (
+        <div className={`max-w-sm ${settingUp ? "" : "mt-4"}`}>
+          <PracticeStart label={noMoney ? (noFees ? "Finish setup: add practice money" : "Add practice money") : "Add fee credit"} />
+        </div>
+      ) : (
+        <div className="mt-4 space-y-2">
+          <button onClick={() => topUp({ musdc: noMoney, sol: noFees })} disabled={busy} className={BTN_PRIMARY}>
+            {busy ? "Adding…" : noMoney ? "Get free play money" : "Get free fee credit"}
+          </button>
+          {fundingLog.length > 0 && (
+            <ul className="space-y-0.5 text-xs">
+              {fundingLog.map((l) => (
+                <li key={l.kind} className={l.ok ? "text-mint" : "text-amber-300"}>
+                  {l.text}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
 
 export function PortfolioView({ markets, marketsError }: { markets: BetMarket[]; marketsError: boolean }) {
   const { address, kind, portfolio, refresh } = useTrader();
@@ -67,7 +119,7 @@ export function PortfolioView({ markets, marketsError }: { markets: BetMarket[];
         <div className="card px-6 py-12 text-center">
           <div className="text-lg font-semibold">No account connected yet</div>
           <p className="mx-auto mt-2 max-w-md text-sm text-zinc-400">
-            Start a practice account in one click (no wallet needed) and get $1,000 of play money to bet with. Your bets will show up here.
+            Start a practice account in one click (no wallet needed) and get free play money to hedge or trade with. Your positions will show up here.
           </p>
           <div className="mx-auto mt-5 max-w-sm">
             <PracticeStart />
@@ -95,17 +147,19 @@ export function PortfolioView({ markets, marketsError }: { markets: BetMarket[];
             sub="play money (devnet)"
           />
           <Total
-            label="Open bets worth"
+            label="Open positions worth"
             value={portfolio ? money(betsValue) : "…"}
-            sub={toCollect > 0.005 ? `${money(toCollect)} of winnings to collect` : `${open.length} bet${open.length === 1 ? "" : "s"} running`}
+            sub={toCollect > 0.005 ? `${money(toCollect)} of winnings to collect` : `${open.length} position${open.length === 1 ? "" : "s"} open`}
           />
           <Total
             label="Total profit / loss"
             value={known.length ? <span className={pnlColor(totalPnl)}>{signed(totalPnl)}</span> : rows.length ? "…" : money(0)}
-            sub={rows.length && syncing ? "updating with your latest bets…" : "across all your bets"}
+            sub={rows.length && syncing ? "updating with your latest trades…" : "across all your positions"}
           />
         </div>
       </div>
+
+      <AddMoney />
 
       {marketsError && (
         <p className="text-sm text-amber-300">Couldn&apos;t load the market list right now. Refresh in a moment.</p>
@@ -115,10 +169,10 @@ export function PortfolioView({ markets, marketsError }: { markets: BetMarket[];
       )}
 
       {!portfolio ? (
-        <div className="card px-6 py-10 text-center font-mono text-xs uppercase tracking-wider text-zinc-500">Loading your bets…</div>
+        <div className="card px-6 py-10 text-center font-mono text-xs uppercase tracking-wider text-zinc-500">Loading your positions…</div>
       ) : rows.length === 0 ? (
         <div className="card px-6 py-12 text-center">
-          <div className="text-lg font-semibold">No bets yet</div>
+          <div className="text-lg font-semibold">No positions yet</div>
           <p className="mx-auto mt-2 max-w-md text-sm text-zinc-400">
             Pick a market, say YES or NO on where funding goes, and follow it here. Each winning share pays $1.
           </p>
@@ -130,7 +184,7 @@ export function PortfolioView({ markets, marketsError }: { markets: BetMarket[];
         <>
           {open.length > 0 && (
             <section className="space-y-3">
-              <h2 className="label-mono">Your bets</h2>
+              <h2 className="label-mono">Open positions</h2>
               {open.map((r) => (
                 <BetCard key={r.market.address} row={r} onChanged={loadLedger} onRefresh={refresh} />
               ))}
@@ -138,7 +192,7 @@ export function PortfolioView({ markets, marketsError }: { markets: BetMarket[];
           )}
           {past.length > 0 && (
             <section className="space-y-3">
-              <h2 className="label-mono">Past bets</h2>
+              <h2 className="label-mono">Settled positions</h2>
               {past.map((r) => (
                 <BetCard key={r.market.address} row={r} onChanged={loadLedger} onRefresh={refresh} />
               ))}
@@ -154,7 +208,7 @@ function Shell({ children, address, kind }: { children: React.ReactNode; address
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">My bets</h1>
+        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">My positions</h1>
         <p className="mt-2 text-sm text-zinc-400">
           {address ? (
             <>
@@ -165,7 +219,7 @@ function Shell({ children, address, kind }: { children: React.ReactNode; address
               as <b className="font-semibold text-zinc-100">{nickname(address)}</b>.
             </>
           ) : (
-            "Everything you bet on, what it's worth now, and your winnings."
+            "Every position you hold, what it's worth now, and what you can collect."
           )}
         </p>
       </div>
@@ -235,7 +289,7 @@ function BetCard({ row, onChanged, onRefresh }: { row: BetRow; onChanged: () => 
             {plainQuestion(s)}
           </Link>
           <p className="mt-1 text-sm text-zinc-400">
-            You bet{" "}
+            You took{" "}
             <b className={row.side === "YES" ? "text-yes" : "text-no"}>{row.side}</b>:{" "}
             {s.asset} {sideMeans(row.side, s.strikeApr)}.{" "}
             {!row.closed && (
@@ -256,7 +310,7 @@ function BetCard({ row, onChanged, onRefresh }: { row: BetRow; onChanged: () => 
           </div>
           <div>
             <dt className="label-mono">Profit</dt>
-            <dd className={`mt-1 text-lg font-semibold ${pnlColor(row.pnl)}`} title={row.pnl === null ? "Updating with your latest bet…" : undefined}>
+            <dd className={`mt-1 text-lg font-semibold ${pnlColor(row.pnl)}`} title={row.pnl === null ? "Updating with your latest trade…" : undefined}>
               {row.pnl === null ? "…" : signed(row.pnl)}
             </dd>
           </div>

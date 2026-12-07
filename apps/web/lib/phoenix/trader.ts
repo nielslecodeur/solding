@@ -9,7 +9,9 @@
 //                                               `capabilities.state: "uninitialized"` and no positions.
 //   GET /v1/trader/{authority}/funding-history  hourly funding rows, newest first, all markets:
 //                                               {timestamp ISO, symbol "SOL", fundingPayment "-0.70" USD (- = paid,
-//                                               + = received), fundingRatePercentage (PERCENT per hour), positionSize}.
+//                                               + = received), fundingRatePercentage (PERCENT per hour), positionSize
+//                                               (signed), positionSide "Long"|"Short"}. Active accounts flip sides
+//                                               often, so a 7-day net can mix long and short hours (checked 2026-12-07).
 //                                               `startTime` is ignored by the API: we page by cursor (limit 1000).
 //                                               404 {"error":"User not found"} for wallets that never traded.
 //   GET /v1/markets/stats/latest                {markets:[{symbol, mark_price, current_funding_rate (PERCENT per
@@ -63,7 +65,12 @@ export interface PhoenixPosition {
   fundingApr: number | null;
   /** Net funding on this market, USD: + received, - paid. */
   funding24hUsd: number;
+  /** Net over 7 days on this market, whatever the side held at the time. */
   funding7dUsd: number;
+  /** Net over 7 days counting only the hours held on the current side. Equals funding7dUsd unless flipped7d. */
+  funding7dSameSideUsd: number;
+  /** true = this market was also held on the other side in the last 7 days (funding7dUsd mixes both). */
+  flipped7d: boolean;
   next24h: {
     /** Net funding over the next 24 h if today's rate holds (+ received, - paid). */
     atCurrentUsd: number;
@@ -164,6 +171,8 @@ interface RawFundingRow {
   timestamp: string | number;
   symbol: string;
   fundingPayment: string;
+  positionSide?: string;
+  positionSize?: string;
 }
 interface RawFundingPage {
   events?: RawFundingRow[];
@@ -196,8 +205,24 @@ export function phoenixMarketStats(): Promise<Map<string, MarketStat>> {
 const tsOf = (t: string | number) => (typeof t === "number" ? (t > 1e12 ? t / 1000 : t) : Date.parse(t) / 1000);
 
 /** Funding rows newer than `since` (unix s), newest first, paged by cursor. */
-async function fundingHistory(wallet: string, since: number): Promise<{ rows: { ts: number; symbol: string; usd: number }[]; complete: boolean }> {
-  const rows: { ts: number; symbol: string; usd: number }[] = [];
+type Side = "long" | "short";
+interface FundingRow {
+  ts: number;
+  symbol: string;
+  usd: number;
+  /** Side held that hour (null = not given). */
+  side: Side | null;
+}
+
+function sideOf(e: RawFundingRow): Side | null {
+  const s = e.positionSide?.toLowerCase();
+  if (s === "long" || s === "short") return s;
+  const n = Number(e.positionSize);
+  return Number.isFinite(n) && n !== 0 ? (n > 0 ? "long" : "short") : null;
+}
+
+async function fundingHistory(wallet: string, since: number): Promise<{ rows: FundingRow[]; complete: boolean }> {
+  const rows: FundingRow[] = [];
   let cursor: string | null | undefined;
   for (let page = 0; page < HISTORY_MAX_PAGES; page++) {
     const q = `limit=${HISTORY_PAGE}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`;
@@ -212,7 +237,7 @@ async function fundingHistory(wallet: string, since: number): Promise<{ rows: { 
         reachedEnd = true;
         break;
       }
-      rows.push({ ts, symbol: e.symbol, usd });
+      rows.push({ ts, symbol: e.symbol, usd, side: sideOf(e) });
     }
     if (reachedEnd || !res.hasMore || !res.nextCursor) return { rows, complete: true };
     cursor = res.nextCursor;
@@ -253,8 +278,10 @@ async function load(wallet: string): Promise<PhoenixTrader> {
   // Funding per symbol (net USD) over 24h / 7d.
   const f24 = new Map<string, number>();
   const f7 = new Map<string, number>();
+  const f7Side = new Map<string, number>(); // key `${symbol}:${side}`
   for (const r of hist.rows) {
     f7.set(r.symbol, (f7.get(r.symbol) ?? 0) + r.usd);
+    if (r.side) f7Side.set(`${r.symbol}:${r.side}`, (f7Side.get(`${r.symbol}:${r.side}`) ?? 0) + r.usd);
     if (r.ts >= now - DAY) f24.set(r.symbol, (f24.get(r.symbol) ?? 0) + r.usd);
   }
 
@@ -280,7 +307,8 @@ async function load(wallet: string): Promise<PhoenixTrader> {
   const positions: PhoenixPosition[] = [];
   for (const [symbol, a] of agg) {
     if (Math.abs(a.value) < 0.01) continue;
-    const side = a.value > 0 ? "long" : "short";
+    const side: Side = a.value > 0 ? "long" : "short";
+    const other = f7Side.get(`${symbol}:${side === "long" ? "short" : "long"}`);
     const notionalUsd = Math.abs(a.value);
     const st = stats.get(symbol);
     const apr = st ? hourlyPctToApr(st.fundingRateHourlyPct) : null;
@@ -298,6 +326,8 @@ async function load(wallet: string): Promise<PhoenixTrader> {
       fundingApr: apr,
       funding24hUsd: r2(f24.get(symbol) ?? 0),
       funding7dUsd: r2(f7.get(symbol) ?? 0),
+      funding7dSameSideUsd: r2(other === undefined ? (f7.get(symbol) ?? 0) : (f7Side.get(`${symbol}:${side}`) ?? 0)),
+      flipped7d: other !== undefined,
       next24h: {
         atCurrentUsd: r2(apr === null ? 0 : fundingOver(side, notionalUsd, apr)),
         stressApr,

@@ -2,9 +2,9 @@
 // on X with the picture; visitors see the card and a link to the market.
 import type { Metadata } from "next";
 import Link from "next/link";
-import { headers } from "next/headers";
 import { plainQuestion } from "@/lib/format";
-import { ogQuery, parseShare } from "@/lib/share";
+import { loadMarketPreview } from "@/app/api/og/preview";
+import { ogQuery, parseShare, shareVerdict, socialMeta, type ShareParams } from "@/lib/share";
 
 export const dynamic = "force-dynamic";
 
@@ -12,26 +12,29 @@ const FOCUS = "focus-visible:outline-none focus-visible:ring-2 focus-visible:rin
 
 type SP = Promise<Record<string, string | string[] | undefined>>;
 
-const getter = (sp: Record<string, string | string[] | undefined>) => (k: string) => (typeof sp[k] === "string" ? (sp[k] as string) : null);
-
-async function origin(): Promise<string> {
-  const h = await headers();
-  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost:3000";
-  const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
-  return `${proto}://${host}`;
+/** Did the shared call win? Checked on chain (shared cache, short timeout); unknown = neutral wording. */
+async function verdictOf(p: ShareParams) {
+  const preview = await loadMarketPreview(p.spec.id).catch(() => undefined);
+  return shareVerdict(p, preview?.view);
 }
 
+const getter = (sp: Record<string, string | string[] | undefined>) => (k: string) => (typeof sp[k] === "string" ? (sp[k] as string) : null);
+
+// The card URL is relative: the root layout's metadataBase makes it absolute (https://solding.vercel.app by default).
 export async function generateMetadata({ searchParams }: { searchParams: SP }): Promise<Metadata> {
   const p = parseShare(getter(await searchParams));
-  if (!p) return { title: "Share" };
-  const image = `${await origin()}/api/og?${ogQuery(p)}`;
-  const title = `I called it on Solding: ${plainQuestion(p.spec)}`;
-  const description = `Bet $${p.paid.toFixed(0)} on ${p.side}, got $${p.got.toFixed(0)} back. Yes/no bets on Solana funding, play money (devnet).`;
+  // Broken link: the root layout's defaults and the home card (app/opengraph-image.tsx).
+  if (!p) return { title: "Share", robots: { index: false } };
+  const called = (await verdictOf(p)) === "called";
+  const head = called ? "I called it" : "My call";
+  const title = `${head} on Solding: ${plainQuestion(p.spec)}`;
+  const description = `${called ? `Paid $${p.paid.toFixed(0)} for ${p.side}, collected $${p.got.toFixed(0)}.` : `Picked ${p.side} with $${p.paid.toFixed(0)}.`} Funding insurance for Phoenix perps: lock the next 6 or 24 hours with one YES or NO. Play money on Solana devnet.`;
+  const images = [{ url: `/api/og?${ogQuery(p)}`, width: 1200, height: 630, alt: `${head}: ${plainQuestion(p.spec)}` }];
   return {
-    title: "I called it",
+    title: head,
     description,
-    openGraph: { title, description, images: [{ url: image, width: 1200, height: 630 }] },
-    twitter: { card: "summary_large_image", title, description, images: [image] },
+    robots: { index: false },
+    ...socialMeta({ title, description, path: `/share?${ogQuery(p)}`, images }),
   };
 }
 
@@ -46,11 +49,12 @@ export default async function SharePage({ searchParams }: { searchParams: SP }) 
         </Link>
       </div>
     );
+  const head = (await verdictOf(p)) === "called" ? "I called it" : "My call";
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <img
         src={`/api/og?${ogQuery(p)}`}
-        alt={`I called it: ${plainQuestion(p.spec)}`}
+        alt={`${head}: ${plainQuestion(p.spec)}`}
         width={1200}
         height={630}
         className="w-full rounded-2xl border border-line bg-ink"

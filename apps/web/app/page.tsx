@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { data, DATA_IS_MOCK, type MarketFilter } from "@/lib/data";
@@ -10,8 +11,10 @@ import { PracticeStart } from "@/components/onboarding/PracticeStart";
 import { MarketList } from "@/components/MarketList";
 import { FundingCheck } from "@/components/phoenix/FundingCheck";
 import { MockNote, Stat } from "@/components/ui";
+import { HOME_DESCRIPTION, socialMeta } from "@/lib/share";
 
 export const dynamic = "force-dynamic";
+export const metadata: Metadata = socialMeta({ title: "Solding — Funding insurance for Phoenix perps", description: HOME_DESCRIPTION, path: "/" });
 
 type SP = Promise<Record<string, string | string[] | undefined>>;
 
@@ -99,16 +102,17 @@ export default async function Home({ searchParams }: { searchParams: SP }) {
   };
 
   return (
-    <div className="space-y-16 sm:space-y-20">
+    <div className="space-y-12 sm:space-y-20">
       <IntroCard />
 
       {/* Hero: dot-matrix frame (mint dots fading toward the center) + live funding card on the right. */}
-      <section className="relative -mx-4 overflow-hidden border-y border-line px-4 py-10 sm:mx-0 sm:rounded-3xl sm:border sm:px-8 sm:py-14 lg:px-12">
+      <section className="relative -mx-4 overflow-hidden border-y border-line px-4 py-8 sm:mx-0 sm:rounded-3xl sm:border sm:px-8 sm:py-14 lg:px-12">
         <div aria-hidden className="dot-grid mask-frame pointer-events-none absolute inset-0 opacity-50" />
         <div aria-hidden className="pointer-events-none absolute -top-32 left-[-10%] h-72 w-[60%] rounded-full bg-brand-500/15 blur-3xl" />
         <div className="relative grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:items-center lg:gap-12">
-          <div>
-            <span className="inline-flex items-center gap-2 rounded-full border border-line-strong bg-surface/80 px-2.5 py-1 font-mono text-[11px] font-medium uppercase tracking-wider text-zinc-300">
+          {/* Phones: the primary CTA moves right under the headline (flex order) so it shows on the first screen. */}
+          <div className="flex flex-col lg:block">
+            <span className="inline-flex self-start items-center gap-2 rounded-full border border-line-strong bg-surface/80 px-2.5 py-1 font-mono text-[11px] font-medium uppercase tracking-wider text-zinc-300">
               <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-orange-500" />
               Funding insurance for Phoenix perps
             </span>
@@ -117,17 +121,17 @@ export default async function Home({ searchParams }: { searchParams: SP }) {
               <br />
               <span className="bg-linear-to-r from-brand-400 to-mint bg-clip-text text-transparent">Your PnL shouldn&apos;t.</span>
             </h1>
-            <p className="mt-6 max-w-lg text-base leading-relaxed text-zinc-400 [&_b]:font-semibold [&_b]:text-zinc-100">
+            <p className="order-1 mt-6 max-w-lg text-base leading-relaxed text-zinc-400 [&_b]:font-semibold [&_b]:text-zinc-100">
               On Phoenix, <b>longs pay shorts every hour</b>. Long? A funding spike eats your PnL. Short, carry or basis? A funding drop
               kills your yield. <b>Lock the next 6 or 24 hours of funding with a one-click hedge</b>: YES covers longs, NO covers carry.
             </p>
-            <p className="mt-3 max-w-lg font-mono text-[11px] uppercase tracking-wider text-zinc-500">
+            <p className="order-1 mt-3 max-w-lg font-mono text-[11px] uppercase tracking-wider text-zinc-500">
               Phoenix public API · Spark pm-AMM · Solana devnet, play money
             </p>
-            <div className="mt-8 max-w-sm">
+            <div className="mt-6 max-w-sm lg:mt-8">
               <PracticeStart />
             </div>
-            <div className="mt-6 flex flex-wrap items-center gap-3">
+            <div className="order-1 mt-6 flex flex-wrap items-center gap-3">
               <Link href="/hedge" className={BTN_OUTLINE}>
                 Check my funding
               </Link>
@@ -266,7 +270,7 @@ export default async function Home({ searchParams }: { searchParams: SP }) {
             <h2 className="text-2xl font-semibold tracking-tight text-white sm:text-3xl">Running now</h2>
             <p className="mt-2 max-w-3xl text-sm leading-relaxed text-zinc-400">
               Trading is closed and Phoenix&apos;s hourly funding is being averaged, print by print. Open one to see the live average vs
-              the strike. Results settle a few minutes after the window ends.{" "}
+              its line (e.g. 10.95% APR). Results settle a few minutes after the window ends.{" "}
               <Link href="/proofs" className="font-medium text-brand-400 hover:underline">
                 Past settlements and proofs →
               </Link>
@@ -300,7 +304,7 @@ function Chips({
           href={make(v)}
           scroll={false}
           aria-current={current === v ? "true" : undefined}
-          className={`rounded-lg px-3 py-1.5 font-mono text-xs font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-brand-400 ${
+          className={`flex min-h-11 items-center rounded-lg px-3 font-mono text-xs font-medium sm:min-h-0 sm:py-1.5 transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-brand-400 ${
             current === v ? "bg-white text-black" : "text-zinc-400 hover:bg-surface-2 hover:text-white"
           }`}
         >
