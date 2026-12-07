@@ -803,3 +803,12 @@
 {"apr":0.1153692,"asset":"SOL","intervalSec":3600,"kind":"settled","market":"SOL","rateHourly":0.00001317,"rateRaw":0.00001317,"ts":1796605200,"venue":"phoenix"}
 {"apr":0.1003896,"asset":"SOL","intervalSec":3600,"kind":"settled","market":"SOL","rateHourly":0.00001146,"rateRaw":0.00001146,"ts":1796608800,"venue":"phoenix"}
 {"apr":0.1135296,"asset":"SOL","intervalSec":3600,"kind":"settled","market":"SOL","rateHourly":0.00001296,"rateRaw":0.00001296,"ts":1796612400,"venue":"phoenix"}
+{"apr":0.1140552,"asset":"SOL","intervalSec":3600,"kind":"settled","market":"SOL","rateHourly":0.00001302,"rateRaw":0.00001302,"ts":1796616000,"venue":"phoenix"}
+{"apr":0.113442,"asset":"SOL","intervalSec":3600,"kind":"settled","market":"SOL","rateHourly":0.00001295,"rateRaw":0.00001295,"ts":1796619600,"venue":"phoenix"}
+{"apr":0.099864,"asset":"SOL","intervalSec":3600,"kind":"settled","market":"SOL","rateHourly":0.0000114,"rateRaw":0.0000114,"ts":1796623200,"venue":"phoenix"}
+{"apr":0.113442,"asset":"SOL","intervalSec":3600,"kind":"settled","market":"SOL","rateHourly":0.00001295,"rateRaw":0.00001295,"ts":1796626800,"venue":"phoenix"}
+{"apr":0.1136172,"asset":"SOL","intervalSec":3600,"kind":"settled","market":"SOL","rateHourly":0.00001297,"rateRaw":0.00001297,"ts":1796630400,"venue":"phoenix"}
+{"apr":0.0979368,"asset":"SOL","intervalSec":3600,"kind":"settled","market":"SOL","rateHourly":0.00001118,"rateRaw":0.00001118,"ts":1796634000,"venue":"phoenix"}
+{"apr":0.1116024,"asset":"SOL","intervalSec":3600,"kind":"settled","market":"SOL","rateHourly":0.00001274,"rateRaw":0.00001274,"ts":1796637600,"venue":"phoenix"}
+{"apr":0.1127412,"asset":"SOL","intervalSec":3600,"kind":"settled","market":"SOL","rateHourly":0.00001287,"rateRaw":0.00001287,"ts":1796641200,"venue":"phoenix"}
+{"apr":0.1126536,"asset":"SOL","intervalSec":3600,"kind":"settled","market":"SOL","rateHourly":0.00001286,"rateRaw":0.00001286,"ts":1796644800,"venue":"phoenix"}
