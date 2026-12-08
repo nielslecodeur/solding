@@ -14,6 +14,8 @@ import { connection } from "@/lib/server/chain";
 import { aggregateStats, SPONSOR_MEMO_MUSDC, SPONSOR_MEMO_SOL, type Stats, type SponsorTransfer } from "@/lib/stats";
 
 const SPONSOR_TTL_MS = 2 * 60_000;
+/** Older than this, the shared snapshot is not trusted over this instance's own count. */
+const SNAPSHOT_MAX_AGE_MS = 15 * 60_000;
 const MAX_PARSE_PER_REFRESH = 80;
 
 const sponsorDone = new Map<string, SponsorTransfer>();
@@ -146,7 +148,14 @@ export async function loadStats(): Promise<StatsPageData> {
     { revalidate: 60 },
   );
   try {
-    return await shared();
+    const snap = await shared();
+    // The snapshot only refreshes from a complete count in the background; when it is old, a complete count of
+    // this instance wins (a partial one doesn't: old complete numbers beat a "≥" lower bound).
+    if (snap.updatedAt !== null && Date.now() - snap.updatedAt > SNAPSHOT_MAX_AGE_MS) {
+      const local = await getLocal();
+      if (local.warm) return local;
+    }
+    return snap;
   } catch {
     return getLocal();
   }

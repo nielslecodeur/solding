@@ -145,6 +145,18 @@ async function scanOnce(): Promise<number> {
       /* rate-limited: next refresh */
     }
   });
+  // Most of a market's history is the keeper's own txs (create, seed, recycle, redeem), which never count. One
+  // listing of the keeper's signatures drops them without a getTransaction each: that call is rate-limited hard on
+  // devnet RPCs, and parsing them one by one kept a fresh server instance from ever finishing its count.
+  if (pending.size > 0) {
+    try {
+      for (const x of await c.getSignaturesForAddress(new PublicKey(KEEPER_AUTHORITY), { limit: 1000 })) {
+        if (pending.delete(x.signature)) seen.add(x.signature);
+      }
+    } catch {
+      /* rate-limited: they get parsed (and skipped) the slow way */
+    }
+  }
   // 2. parse new transactions, oldest first, capped
   const todo = [...pending.entries()].sort((a, b) => a[1].slot - b[1].slot).slice(0, MAX_TX_PER_REFRESH);
   await pool(todo, CONCURRENCY, async ([sig, { market }]) => {
