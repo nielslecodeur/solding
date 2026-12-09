@@ -1,0 +1,37 @@
+{
+  "rule": "docs/RESOLUTION.md (v1)",
+  "spec": {
+    "id": "ETH-phoenix-gt10.95-20261208T1700Z-24h",
+    "venue": "phoenix",
+    "asset": "ETH",
+    "strikeApr": 0.1095,
+    "windowStart": 1796749200,
+    "windowEnd": 1796835600,
+    "question": "Phoenix ETH funding >10.95% APR? 24h TWAP from Dec 8 17:00 UTC"
+  },
+  "market": {
+    "address": "5tD4T6ipnjojezQsj4VEZis9f1HYfJpVBNiwqT2mNmpX",
+    "marketId": 181811436529361,
+    "endTs": 1796749200,
+    "appUrl": "https://pm-amm-devnet.vercel.app/market/181811436529361",
+    "program": "GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y",
+    "cluster": "devnet"
+  },
+  "resolution": {
+    "marketId": "ETH-phoenix-gt10.95-20261208T1700Z-24h",
+    "twapApr": 0.08929,
+    "sampleCount": 24,
+    "outcome": "NO",
+    "samplesSha256": "2a85a3f7243a0d9ab9a16b5c81c2d86753e02694e685a41d5079bf73274ba3d4"
+  },
+  "onchainOutcome": "NO",
+  "coverage": 1,
+  "expectedSamples": 24,
+  "twapHourly": 0.000010192916666666667,
+  "source": "api",
+  "samplesFile": "ETH-phoenix-gt10.95-20261208T1700Z-24h.samples.json",
+  "memo": "solding:v1:ETH-phoenix-gt10.95-20261208T1700Z-24h:NO:0.089290:2a85a3f7243a0d9ab9a16b5c81c2d86753e02694e685a41d5079bf73274ba3d4",
+  "resolveTx": "75ks1jRr5aWhw8VqMwQqPSZwUi7aviLdw5y4w6GjmKzLj9FKgRWETxvx6Q1uMsLLZPpV78ZtewEyyYhKicDTJD1",
+  "resolvedAt": "2026-12-09T17:07:13Z",
+  "computedAt": "2026-12-09T17:07:00Z"
+}
