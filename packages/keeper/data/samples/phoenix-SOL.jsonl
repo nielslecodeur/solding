@@ -930,3 +930,4 @@
 {"apr":0.105996,"asset":"SOL","intervalSec":3600,"kind":"settled","market":"SOL","rateHourly":0.0000121,"rateRaw":0.0000121,"ts":1797062400,"venue":"phoenix"}
 {"apr":0.1060836,"asset":"SOL","intervalSec":3600,"kind":"settled","market":"SOL","rateHourly":0.00001211,"rateRaw":0.00001211,"ts":1797066000,"venue":"phoenix"}
 {"apr":0.1212384,"asset":"SOL","intervalSec":3600,"kind":"settled","market":"SOL","rateHourly":0.00001384,"rateRaw":0.00001384,"ts":1797069600,"venue":"phoenix"}
+{"apr":0.1057332,"asset":"SOL","intervalSec":3600,"kind":"settled","market":"SOL","rateHourly":0.00001207,"rateRaw":0.00001207,"ts":1797073200,"venue":"phoenix"}
