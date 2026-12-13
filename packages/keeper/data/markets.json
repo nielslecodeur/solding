@@ -3972,9 +3972,29 @@
           "sig": "4j8md4S2cUoGNbF7arDEgazDggHxgp1rzirFyYqgsuoq1fhjrWG929YFYEf2Xq4grvPXKzfXvNitMZFe9ia39f7H",
           "at": 1797098826,
           "amount": 299.999999
+        },
+        {
+          "step": "claim_winnings",
+          "sig": "4bZDgz7wNjmTvxAZxYP5CRV2YeYxhzU63Q3c8fLroPKnzf3fnwsgXP7iRiaqxw46WcozGGmJ3bdJfZFe5eMXdckb",
+          "at": 1797120426
         }
       ],
-      "recycledAt": 1797098826
+      "recycledAt": 1797098826,
+      "resolution": {
+        "outcome": "YES",
+        "onchainOutcome": "YES",
+        "twapApr": 0.111529,
+        "sampleCount": 6,
+        "expectedSamples": 6,
+        "coverage": 1,
+        "samplesSha256": "66279411a0ea40a6fd7b6ee7304df979bf459857db32758398d779ee558e5205",
+        "source": "api",
+        "memo": "solding:v1:SOL-phoenix-gt10.95-20261212T1800Z-6h:YES:0.111529:66279411a0ea40a6fd7b6ee7304df979bf459857db32758398d779ee558e5205",
+        "computedAt": 1797120421
+      },
+      "resolveTx": "3qrkVkT9MC4x3rTEgUSPnZrZPA6F7JEzqDjm5YRDA1MHWF5AK1A1coPgVign6ei4GMFhJpczbqe184u7KWXGotpU",
+      "resolvedAt": 1797120425,
+      "redeemedAt": 1797120426
     },
     "BTC-phoenix-gt10-20261213T1700Z-24h": {
       "id": "BTC-phoenix-gt10-20261213T1700Z-24h",
@@ -4149,7 +4169,46 @@
         "basis": "30d Phoenix history: 180/714 rolling 6h windows > strike (25.2 %), shrunk 0.8 toward 50 %"
       },
       "createdAt": 1797098827,
-      "createTx": "4CZPoV2L4poPMo8FWomtoz92gmDZtQGKX36afAqJYU5vZtyLdm6pr2U1XHFLX57mTjDCvn2Db3RetAxucD2wpofR"
+      "createTx": "4CZPoV2L4poPMo8FWomtoz92gmDZtQGKX36afAqJYU5vZtyLdm6pr2U1XHFLX57mTjDCvn2Db3RetAxucD2wpofR",
+      "txs": [
+        {
+          "step": "claim_lp_residuals",
+          "sig": "5zAQU4tMbcPVTuYzWBLJFeDoN4QswhLMS1z7LLEWjZwfzjpNst1nQvzurQZAMuFRs7EVhag6Ls2gtvk7wDj16rr7",
+          "at": 1797120427
+        },
+        {
+          "step": "redeem_pair",
+          "sig": "2CB1GPFvFAz4S6XTd6kdeZVnQQR4L8bb9QDKUNCbCEjwfXRDQV4AGqedBU5MzS3XWVjFrAvHLfoVvxrE3aJ5SGJ8",
+          "at": 1797120429,
+          "amount": 299.999999
+        }
+      ],
+      "recycledAt": 1797120429
+    },
+    "SOL-phoenix-gt10.95-20261213T0600Z-6h": {
+      "id": "SOL-phoenix-gt10.95-20261213T0600Z-6h",
+      "series": "6h",
+      "spec": {
+        "id": "SOL-phoenix-gt10.95-20261213T0600Z-6h",
+        "venue": "phoenix",
+        "asset": "SOL",
+        "strikeApr": 0.1095,
+        "windowStart": 1797141600,
+        "windowEnd": 1797163200,
+        "question": "Phoenix SOL funding >10.95% APR? 6h TWAP from Dec 13 06:00 UTC"
+      },
+      "endTs": 1797141600,
+      "marketId": 198265108940404,
+      "address": "8Ji7bzVnmSBoG7JScmkYCJGjGu8DUCkZaE7e9FYBoSz8",
+      "appUrl": "https://pm-amm-devnet.vercel.app/market/198265108940404",
+      "seed": {
+        "usdc": 300,
+        "priceBps": 3000,
+        "pEmp": 0.2535,
+        "basis": "30d Phoenix history: 181/714 rolling 6h windows > strike (25.4 %), shrunk 0.8 toward 50 %"
+      },
+      "createdAt": 1797120430,
+      "createTx": "4SrFVucqjXuUcuyy1nbjDzgMH5ntgKzgHwVKieaHqHPvcYngKVwCMTdoP5JrFKHCLBPRzuecYKJj7dXMEGnhm266"
     }
   }
 }
