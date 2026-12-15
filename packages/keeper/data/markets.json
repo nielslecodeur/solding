@@ -5683,9 +5683,29 @@
           "sig": "5Vwx1JaMXcXwFNwN2gzsaBgPJwPy1ZugFY6Hb7rfxZ2QLDEK1L9r3NH6qex4j4ELbBtUDnJ8VodJHTBooWDLtbiF",
           "at": 1797336426,
           "amount": 299.999999
+        },
+        {
+          "step": "claim_winnings",
+          "sig": "5U3k5HPdeP6b1FghZKvR7wyJiHKCHSLbum54VQ2vqctoCYeJHeC17jdphf2g2T6KxvwdnKsZpYX7AarNE6oXKhAj",
+          "at": 1797358025
         }
       ],
-      "recycledAt": 1797336426
+      "recycledAt": 1797336426,
+      "resolution": {
+        "outcome": "NO",
+        "onchainOutcome": "NO",
+        "twapApr": 0.107193,
+        "sampleCount": 6,
+        "expectedSamples": 6,
+        "coverage": 1,
+        "samplesSha256": "34d609f88d76d416ed7187e44a3f260800edb3d8096528522edefd909e25fb65",
+        "source": "api",
+        "memo": "solding:v1:SOL-phoenix-gt10.95-20261215T1200Z-6h:NO:0.107193:34d609f88d76d416ed7187e44a3f260800edb3d8096528522edefd909e25fb65",
+        "computedAt": 1797358020
+      },
+      "resolveTx": "373BMNjvdGi1CXDTYKwWGYSxLu24syn3Lu3CLBQwvLtEn92551KPwh5sxEiPeRXYtuTnL8wFkrmH5ZePdphyd6ig",
+      "resolvedAt": 1797358023,
+      "redeemedAt": 1797358025
     },
     "SOL-phoenix-gt10.95-20261215T1800Z-6h": {
       "id": "SOL-phoenix-gt10.95-20261215T1800Z-6h",
@@ -5710,7 +5730,21 @@
         "basis": "30d Phoenix history: 196/714 rolling 6h windows > strike (27.5 %), shrunk 0.8 toward 50 %"
       },
       "createdAt": 1797336427,
-      "createTx": "5eqHZqd6Tejr2pzqgnt9TJJETRgTBdyBv6t8k4AWPo2zMYfSGsbnNCTdwTnEZPYrF6WuwSrf14GgzQTwk7HwA5aw"
+      "createTx": "5eqHZqd6Tejr2pzqgnt9TJJETRgTBdyBv6t8k4AWPo2zMYfSGsbnNCTdwTnEZPYrF6WuwSrf14GgzQTwk7HwA5aw",
+      "txs": [
+        {
+          "step": "claim_lp_residuals",
+          "sig": "g3MtiMMZcK18LfGuHFziN42auUCqxahYHPiUiXmiUn2x5fqeMyD4BHUJTzn376N5Q6ZUwAY7HL8Pmf4sX7buXi9",
+          "at": 1797358026
+        },
+        {
+          "step": "redeem_pair",
+          "sig": "51PGDTmqmfWAdCZpk5RaALNpHcXXZ7SbgB8BSnhC6MvLGhKx66CnUcb5aGepMRf3HC9G9iqnJQ1zRvazCiNme3du",
+          "at": 1797358027,
+          "amount": 299.999999
+        }
+      ],
+      "recycledAt": 1797358027
     },
     "BTC-phoenix-gt10-20261216T1700Z-24h": {
       "id": "BTC-phoenix-gt10-20261216T1700Z-24h",
