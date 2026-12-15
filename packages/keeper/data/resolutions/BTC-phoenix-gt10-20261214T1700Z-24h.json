@@ -1,0 +1,37 @@
+{
+  "rule": "docs/RESOLUTION.md (v1)",
+  "spec": {
+    "id": "BTC-phoenix-gt10-20261214T1700Z-24h",
+    "venue": "phoenix",
+    "asset": "BTC",
+    "strikeApr": 0.1,
+    "windowStart": 1797267600,
+    "windowEnd": 1797354000,
+    "question": "Phoenix BTC funding >10% APR? 24h TWAP from Dec 14 17:00 UTC"
+  },
+  "market": {
+    "address": "4BA5oz3PyT2VLF56YG7TPiQNBivmR5FCJp2baq9mfaRj",
+    "marketId": 74752492117410,
+    "endTs": 1797267600,
+    "appUrl": "https://pm-amm-devnet.vercel.app/market/74752492117410",
+    "program": "GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y",
+    "cluster": "devnet"
+  },
+  "resolution": {
+    "marketId": "BTC-phoenix-gt10-20261214T1700Z-24h",
+    "twapApr": 0.077362,
+    "sampleCount": 24,
+    "outcome": "NO",
+    "samplesSha256": "d6279b92209450c105ee1944421fb74a86f1d1ce373e9df4101e6661f1f10790"
+  },
+  "onchainOutcome": "NO",
+  "coverage": 1,
+  "expectedSamples": 24,
+  "twapHourly": 0.00000883125,
+  "source": "api",
+  "samplesFile": "BTC-phoenix-gt10-20261214T1700Z-24h.samples.json",
+  "memo": "solding:v1:BTC-phoenix-gt10-20261214T1700Z-24h:NO:0.077362:d6279b92209450c105ee1944421fb74a86f1d1ce373e9df4101e6661f1f10790",
+  "resolveTx": "5wGJfZtrmiAosJ4TquhKM1tRWGzHuD1Kx14CounyK4RTZKGXCziNnsa6qFxS7K2M1KtSJzF9cC5oLDvyiarSBKEA",
+  "resolvedAt": "2026-12-15T17:07:03Z",
+  "computedAt": "2026-12-15T17:07:00Z"
+}
