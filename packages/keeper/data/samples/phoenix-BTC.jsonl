@@ -993,3 +993,4 @@
 {"apr":-0.0251412,"asset":"BTC","intervalSec":3600,"kind":"settled","market":"BTC","rateHourly":-0.00000287,"rateRaw":-0.00000287,"ts":1797289200,"venue":"phoenix"}
 {"apr":-0.0229512,"asset":"BTC","intervalSec":3600,"kind":"settled","market":"BTC","rateHourly":-0.00000262,"rateRaw":-0.00000262,"ts":1797292800,"venue":"phoenix"}
 {"apr":0.0900528,"asset":"BTC","intervalSec":3600,"kind":"settled","market":"BTC","rateHourly":0.00001028,"rateRaw":0.00001028,"ts":1797296400,"venue":"phoenix"}
+{"apr":0.0558012,"asset":"BTC","intervalSec":3600,"kind":"settled","market":"BTC","rateHourly":0.00000637,"rateRaw":0.00000637,"ts":1797300000,"venue":"phoenix"}
