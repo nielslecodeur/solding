@@ -5742,9 +5742,29 @@
           "sig": "51PGDTmqmfWAdCZpk5RaALNpHcXXZ7SbgB8BSnhC6MvLGhKx66CnUcb5aGepMRf3HC9G9iqnJQ1zRvazCiNme3du",
           "at": 1797358027,
           "amount": 299.999999
+        },
+        {
+          "step": "claim_winnings",
+          "sig": "4e73TgLfzRWHSVYHqnxX9vdq3VCV1b6JULDLkzmUXPPi3XrgjbrwyGz1GG934nE7Vt5V21vV9q8DJW6qxvJxuaQy",
+          "at": 1797379625
         }
       ],
-      "recycledAt": 1797358027
+      "recycledAt": 1797358027,
+      "resolution": {
+        "outcome": "YES",
+        "onchainOutcome": "YES",
+        "twapApr": 0.110011,
+        "sampleCount": 6,
+        "expectedSamples": 6,
+        "coverage": 1,
+        "samplesSha256": "43d0154cbc30a8b289e49be21aff41d01e049ea3294b5dc31bb175a980c56c48",
+        "source": "api",
+        "memo": "solding:v1:SOL-phoenix-gt10.95-20261215T1800Z-6h:YES:0.110011:43d0154cbc30a8b289e49be21aff41d01e049ea3294b5dc31bb175a980c56c48",
+        "computedAt": 1797379621
+      },
+      "resolveTx": "2PTfxuaBm2chtdEESjognEDbWwEDNbe45Krwu9Y1LHsRjUhUT6q8su8QYYWtCPovetSBwtdnPzvkL6Yfy7zuMHFM",
+      "resolvedAt": 1797379624,
+      "redeemedAt": 1797379625
     },
     "BTC-phoenix-gt10-20261216T1700Z-24h": {
       "id": "BTC-phoenix-gt10-20261216T1700Z-24h",
