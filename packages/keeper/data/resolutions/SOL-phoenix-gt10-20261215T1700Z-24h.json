@@ -1,0 +1,37 @@
+{
+  "rule": "docs/RESOLUTION.md (v1)",
+  "spec": {
+    "id": "SOL-phoenix-gt10-20261215T1700Z-24h",
+    "venue": "phoenix",
+    "asset": "SOL",
+    "strikeApr": 0.1,
+    "windowStart": 1797354000,
+    "windowEnd": 1797440400,
+    "question": "Phoenix SOL funding >10% APR? 24h TWAP from Dec 15 17:00 UTC"
+  },
+  "market": {
+    "address": "9URRbz6YNiHwMLd3UpfK5AgAVWaZjYbYL37f1DVsM12D",
+    "marketId": 276260194260084,
+    "endTs": 1797354000,
+    "appUrl": "https://pm-amm-devnet.vercel.app/market/276260194260084",
+    "program": "GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y",
+    "cluster": "devnet"
+  },
+  "resolution": {
+    "marketId": "SOL-phoenix-gt10-20261215T1700Z-24h",
+    "twapApr": 0.109412,
+    "sampleCount": 24,
+    "outcome": "YES",
+    "samplesSha256": "c85d419ea94679e98cb36be290c7897b41191a7b9896f94724d735485fb908c0"
+  },
+  "onchainOutcome": "YES",
+  "coverage": 1,
+  "expectedSamples": 24,
+  "twapHourly": 0.00001249,
+  "source": "api",
+  "samplesFile": "SOL-phoenix-gt10-20261215T1700Z-24h.samples.json",
+  "memo": "solding:v1:SOL-phoenix-gt10-20261215T1700Z-24h:YES:0.109412:c85d419ea94679e98cb36be290c7897b41191a7b9896f94724d735485fb908c0",
+  "resolveTx": "5K9xou6cHAQv4XfjDRc5rB2mvE2tAfCHZmd5R1mPxjbEgAw7DNc24xN77yms2MR7CUXcMdUn3TmTNP6JUtNLMQTx",
+  "resolvedAt": "2026-12-16T17:07:12Z",
+  "computedAt": "2026-12-16T17:07:01Z"
+}
