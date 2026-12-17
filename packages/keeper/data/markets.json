@@ -5948,7 +5948,21 @@
         "basis": "30d Phoenix history: 202/714 rolling 6h windows > strike (28.3 %), shrunk 0.8 toward 50 %"
       },
       "createdAt": 1797444424,
-      "createTx": "4Tn28KyKKAE5eiQiu2TLvWuJaXCJSGuhbrEBh5J4aYYBszzBevV9dfU3NproUQtB75M4CSRjhbmiVykXTLBk3h75"
+      "createTx": "4Tn28KyKKAE5eiQiu2TLvWuJaXCJSGuhbrEBh5J4aYYBszzBevV9dfU3NproUQtB75M4CSRjhbmiVykXTLBk3h75",
+      "txs": [
+        {
+          "step": "claim_lp_residuals",
+          "sig": "32vf73hg6irfeEBMpPvA8D2tKauN1UBvNNwNTJC2rg5Ah6DZPKyRySwuQfkk9j5vpBwjuEzHuKYW3UJYZmym2z5q",
+          "at": 1797466024
+        },
+        {
+          "step": "redeem_pair",
+          "sig": "48Rbhg6bvTigbFhazb5fFKV1UiGzLfcPoD2RPxCkRS9BMPasRAYzxWBFz7cxoBmQnxs4KkU71AFGKDF3EFNttpUD",
+          "at": 1797466025,
+          "amount": 299.999999
+        }
+      ],
+      "recycledAt": 1797466025
     }
   }
 }
