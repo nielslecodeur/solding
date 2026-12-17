@@ -5960,9 +5960,29 @@
           "sig": "48Rbhg6bvTigbFhazb5fFKV1UiGzLfcPoD2RPxCkRS9BMPasRAYzxWBFz7cxoBmQnxs4KkU71AFGKDF3EFNttpUD",
           "at": 1797466025,
           "amount": 299.999999
+        },
+        {
+          "step": "claim_winnings",
+          "sig": "4z1HaCoMNSEFCCgz8oSAyHAVAcnbB5PKQbk9F1qKu8ffagM4bTVditRMgxPFrZj2vMea8kCLhYL1Q2XSdfezdLsr",
+          "at": 1797487626
         }
       ],
-      "recycledAt": 1797466025
+      "recycledAt": 1797466025,
+      "resolution": {
+        "outcome": "NO",
+        "onchainOutcome": "NO",
+        "twapApr": 0.108785,
+        "sampleCount": 6,
+        "expectedSamples": 6,
+        "coverage": 1,
+        "samplesSha256": "104ff09d9e1ad9d289f1450ffffa8cd433c810f70084eaa104fb68a8b73b0ab8",
+        "source": "api",
+        "memo": "solding:v1:SOL-phoenix-gt10.95-20261217T0000Z-6h:NO:0.108785:104ff09d9e1ad9d289f1450ffffa8cd433c810f70084eaa104fb68a8b73b0ab8",
+        "computedAt": 1797487620
+      },
+      "resolveTx": "QpZtSLVBxq1fQPxHetXty7VasZQNhw8vLfgFMpozDZu3fow5KHgo1FHc5gh9nX5nRxnjNJWgHPMEKMG6qP9SNBe",
+      "resolvedAt": 1797487624,
+      "redeemedAt": 1797487626
     }
   }
 }
