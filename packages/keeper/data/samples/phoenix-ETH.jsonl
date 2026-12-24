@@ -1227,3 +1227,4 @@
 {"apr":0.110814,"asset":"ETH","intervalSec":3600,"kind":"settled","market":"ETH","rateHourly":0.00001265,"rateRaw":0.00001265,"ts":1798131600,"venue":"phoenix"}
 {"apr":0.1114272,"asset":"ETH","intervalSec":3600,"kind":"settled","market":"ETH","rateHourly":0.00001272,"rateRaw":0.00001272,"ts":1798135200,"venue":"phoenix"}
 {"apr":0.1076604,"asset":"ETH","intervalSec":3600,"kind":"settled","market":"ETH","rateHourly":0.00001229,"rateRaw":0.00001229,"ts":1798138800,"venue":"phoenix"}
+{"apr":0.0514212,"asset":"ETH","intervalSec":3600,"kind":"settled","market":"ETH","rateHourly":0.00000587,"rateRaw":0.00000587,"ts":1798142400,"venue":"phoenix"}
